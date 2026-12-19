@@ -41,6 +41,8 @@
     if (s.status !== 'on') return '';
     const env = T.D.env || {};
     let h = '<div class="section-title">בדיקה</div><div class="list">' +
+      (s.netId ? '<div class="row" style="cursor:default"><span class="ic-box">' + T.ic('key') + '</span><span class="grow"><span class="t1">מספר הרשת שלי</span>' +
+      '<span class="t2">בכל הטלפונים של הישיבה צריך להופיע אותו מספר</span></span><b dir="ltr">' + T.esc(s.netId) + '</b></div>' : '') +
       '<div class="row" style="cursor:default"><span class="ic-box">' + T.ic('signal') + '</span><span class="grow"><span class="t1">טלפונים עם פינג שהחיפוש שומע</span>' +
       '<span class="t2">מכל רשת, בשתי הדקות האחרונות</span></span><b>' + (s.heard || 0) + '</b></div>' +
       '<div class="row" style="cursor:default"><span class="ic-box">' + T.ic('signal') + '</span><span class="grow"><span class="t1">הטלפון הזה מכריז על עצמו</span>' +
@@ -50,7 +52,8 @@
         'בדרך כלל זו <b>הגרסה הישנה של האפליקציה</b> (לפני השם פינג): מסירים אותה, ואז "הפעלה מחדש של הרשת" למטה.</div>';
     }
     if (s.otherNet > 0) {
-      h += '<div class="banner warn">החיפוש שומע ' + (s.otherNet === 1 ? 'טלפון אחד' : s.otherNet + ' טלפונים') + ' עם פינג <b>ברשת אחרת</b>. ' +
+      h += '<div class="banner warn">החיפוש שומע ' + (s.otherNet === 1 ? 'טלפון אחד' : s.otherNet + ' טלפונים') + ' עם פינג <b>ברשת אחרת</b>' +
+        (s.otherIds && s.otherIds.length ? ' (מספר רשת ' + s.otherIds.map(T.esc).join(', ') + ', ואצלך ' + T.esc(s.netId || '') + ')' : '') + '. ' +
         'כל הטלפונים צריכים להיות באותה רשת: טלפון אחד (המנהל) פותח רשת, וכל השאר מצטרפים עם הקוד שלו (הגדרות ← הזמנת חברים אצל המנהל). ' +
         'מי שפתח רשת משלו: הגדרות ← יציאה מהרשת, ואז הצטרפות עם הקוד הנכון.</div>';
     } else if (!(s.heard > 0) && s.scanFor > 60000) {

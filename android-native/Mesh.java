@@ -299,7 +299,22 @@ final class Mesh {
     long scanStarted;
     volatile boolean advBusy;
     void sawAny(String addr) { synchronized (heard) { heard.put(addr, System.currentTimeMillis()); } }
-    void sawOtherNet(String addr) { synchronized (otherNet) { otherNet.put(addr, System.currentTimeMillis()); } }
+    private final Map<String, String> otherNetIds = new HashMap<>();
+    void sawOtherNet(String addr, byte[] tag) {
+        synchronized (otherNet) { otherNet.put(addr, System.currentTimeMillis()); otherNetIds.put(addr, netId(tag)); }
+    }
+    /** A short number for a network (from its tag), to compare on two phones: the same code gives the same number. */
+    static String netId(byte[] tag) { return String.format(java.util.Locale.ROOT, "%04d", ((tag[0] & 0xFF) << 8 | (tag[1] & 0xFF)) % 10000); }
+    private org.json.JSONArray otherIds() {
+        org.json.JSONArray a = new org.json.JSONArray();
+        long cut = System.currentTimeMillis() - 120_000;
+        synchronized (otherNet) {
+            java.util.Set<String> ids = new java.util.TreeSet<>();
+            for (Map.Entry<String, Long> e : otherNet.entrySet()) if (e.getValue() > cut && otherNetIds.containsKey(e.getKey())) ids.add(otherNetIds.get(e.getKey()));
+            for (String id : ids) a.put(id);
+        }
+        return a;
+    }
     private static int recent(Map<String, Long> m) {
         long cut = System.currentTimeMillis() - 120_000;
         int n = 0;
@@ -325,9 +340,9 @@ final class Mesh {
             s.put("joined", node != null).put("run", wantsRunning()).put("status", status).put("near", nearCount())
                 .put("lastSync", lastSync).put("lastNew", lastNew).put("syncs", syncs).put("canAdvertise", canAdvertise)
                 .put("refused", refused).put("update", updater.state()).put("peers", peersList()).put("lastError", lastError)
-                .put("advBusy", advBusy).put("heard", recent(heard)).put("otherNet", recent(otherNet)).put("scanFor", scanStarted > 0 ? System.currentTimeMillis() - scanStarted : 0L);
+                .put("advBusy", advBusy).put("heard", recent(heard)).put("otherNet", recent(otherNet)).put("otherIds", otherIds()).put("scanFor", scanStarted > 0 ? System.currentTimeMillis() - scanStarted : 0L);
             if (node != null) {
-                s.put("me", node.id()).put("amAdmin", node.amAdmin()).put("count", node.store.count())
+                s.put("me", node.id()).put("netId", netId(node.net.tag)).put("amAdmin", node.amAdmin()).put("count", node.store.count())
                     .put("banned", node.store.isBanned(node.id()));
                 if (node.amAdmin()) s.put("code", Net.pretty(node.net.code));
             }

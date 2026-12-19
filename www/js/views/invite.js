@@ -11,7 +11,8 @@
         '<button class="btn" data-act="shareApp">' + T.ic('share') + 'שליחת פינג בבלוטות\'</button>';
       if (s.code) {
         html += '<div class="card"><h2>2. קוד ההצטרפות</h2><p class="small muted">בלי הקוד אי אפשר להיכנס לרשת. נותנים אותו רק לבחורי הישיבה.</p></div>' +
-          '<div class="code-box">' + T.esc(s.code) + '</div>';
+          '<div class="code-box">' + T.esc(s.code) + '</div>' +
+          (s.netId ? '<p class="hint" style="text-align:center">אחרי שהחבר מצטרף, אצלו ב"מצב הרשת" צריך להופיע <b>מספר הרשת ' + T.esc(s.netId) + '</b>. מספר אחר = טעות בקוד: יוצאים מהרשת ומצטרפים שוב.</p>' : '');
       } else {
         html += '<div class="card"><h2>2. קוד ההצטרפות</h2><p class="small muted">את הקוד החבר מקבל ממנהל הרשת. רק למנהל יש אותו.</p></div>';
       }

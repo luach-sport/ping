@@ -276,7 +276,7 @@ final class Ble {
         int peerVersion = -1;
         m.sawAny(r.getDevice().getAddress());
         if (p != null && p.length >= 12) {
-            if (!Arrays.equals(Arrays.copyOfRange(p, 0, 4), m.node.net.tag)) { m.sawOtherNet(r.getDevice().getAddress()); return; } // another network
+            if (!Arrays.equals(Arrays.copyOfRange(p, 0, 4), m.node.net.tag)) { m.sawOtherNet(r.getDevice().getAddress(), Arrays.copyOfRange(p, 0, 4)); return; } // another network
             peerNode = U.hex(Arrays.copyOfRange(p, 4, 8), 4);
             digest = Arrays.copyOfRange(p, 8, 12);
             if (p.length >= 14) peerVersion = (p[12] & 0xFF) << 8 | (p[13] & 0xFF);
