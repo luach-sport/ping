@@ -39,7 +39,7 @@
       html += '<div class="wa-list list-pad">' + T.D.chats().map((c) => {
         const group = !!c.group || !!c.main;
         return '<button class="wa-row' + (c.unread ? ' unread' : '') + '" data-act="openChat" data-id="' + T.esc(c.id) + '" data-k="c' + T.esc(c.id) + '">' +
-          T.chatPic(c.id) + '<span class="body"><span class="line1"><span class="name"><bdi>' + T.esc(T.D.chatTitle(c.id)) + '</bdi></span><span class="time">' + T.esc(T.chatTime(c.t)) + '</span></span>' +
+          (c.id === 'main' || c.id.indexOf('g:') === 0 ? T.chatPic(c.id) : T.picView(T.D.person(c.id))) + '<span class="body"><span class="line1"><span class="name"><bdi>' + T.esc(T.D.chatTitle(c.id)) + '</bdi></span><span class="time">' + T.esc(T.chatTime(c.t)) + '</span></span>' +
           '<span class="line2"><span class="prev">' + T.preview(c, group) + '</span>' +
           (c.main ? T.ic('pin', 'pin') : '') + (c.at && c.unread ? '<span class="count" title="תייגו אותך">@</span>' : '') + (c.unread ? '<span class="count">' + (c.unread > 99 ? '99+' : c.unread) + '</span>' : '') + '</span></span></button>';
       }).join('') + '</div>';

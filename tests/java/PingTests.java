@@ -303,6 +303,31 @@ public class PingTests {
         try { ben.node.board(secs); } catch (IllegalStateException e) { notAdmin = true; }
         check(notAdmin, "רק המנהל משנה את הלוח");
 
+        // reactions (emoji) and answering a status
+        Env hello = avi.node.send(Node.MAIN, "בוקר טוב", null, null);
+        meet(avi, ben, 100); meet(avi, admin, 100);
+        ben.node.react(hello.key(), "👍");
+        admin.node.react(hello.key(), "❤️");
+        meet(ben, avi, 100); meet(admin, avi, 100);
+        JSONArray rx = find(main(avi), hello.key()).getJSONArray("rx");
+        check(rx.length() == 2, "תגובות אימוג'י מגיעות לכותב ההודעה");
+        ben.node.react(hello.key(), "😂");
+        admin.node.react(hello.key(), "");
+        meet(ben, avi, 100); meet(admin, avi, 100);
+        rx = find(main(avi), hello.key()).getJSONArray("rx");
+        check(rx.length() == 1 && "😂".equals(rx.getJSONObject(0).getString("e")), "תגובה מתחלפת, ותגובה שבוטלה נעלמת");
+        Env secretDm = avi.node.dm(ben.node.id(), "סוד", null);
+        meet(avi, ben, 100);
+        ben.node.react(secretDm.key(), "🙏");
+        meet(ben, avi, 100); meet(ben, admin, 100);
+        check(find(avi.node.chat(ben.node.id(), 100), secretDm.key()).getJSONArray("rx").length() == 1, "תגובה בפרטי מגיעה");
+        Env stt = avi.node.status("יום טוב לכולם", null, 2);
+        meet(avi, ben, 100);
+        Env ans = ben.node.send(avi.node.id(), "גם לך!", null, stt.key());
+        meet(ben, avi, 100);
+        JSONObject q = find(avi.node.chat(ben.node.id(), 100), ans.key()).getJSONObject("q");
+        check(q.getBoolean("st") && "יום טוב לכולם".equals(q.getString("x")), "תשובה לסטטוס מגיעה בפרטי עם הסטטוס");
+
         Env oops = avi.node.dm(ben.node.id(), "טעות", null);
         meet(avi, ben, 100);
         avi.node.delete(oops.key());

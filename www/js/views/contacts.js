@@ -10,7 +10,7 @@
   const rows = () => {
     const l = people();
     if (!l.length) return '<div class="empty">' + T.ic('people', 'big-i') + '<span class="small">' + (filter ? 'לא נמצא אף אחד' : 'עוד לא פגשת אף אחד מהרשת. כשהטלפון יפגוש טלפונים אחרים, הבחורים יופיעו כאן.') + '</span></div>';
-    return l.map((x) => '<button class="wa-row" data-act="contactOpen" data-id="' + x.id + '" data-k="p' + x.id + '">' + T.pic(x) +
+    return l.map((x) => '<button class="wa-row" data-act="contactOpen" data-id="' + x.id + '" data-k="p' + x.id + '">' + T.picView(x) +
       '<span class="body"><span class="line1"><span class="name"><bdi>' + T.esc(x.n) + '</bdi></span>' + (x.adm ? '<span class="tag gold">מנהל</span>' : '') + (x.ban ? '<span class="tag red">חסום</span>' : '') + '</span>' +
       '<span class="sub" dir="auto">' + T.esc(x.ab || x.c || '') + '</span></span></button>').join('');
   };

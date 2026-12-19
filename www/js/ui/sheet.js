@@ -38,8 +38,8 @@
   });
 
   /** items: [{label, ic, act: fn, danger}] */
-  T.menu = (title, items) => {
-    T.sheet((title ? '<h2>' + T.esc(title) + '</h2>' : '') + items.map((it, i) =>
+  T.menu = (title, items, top) => {
+    T.sheet((title ? '<h2>' + T.esc(title) + '</h2>' : '') + (top || '') + items.map((it, i) =>
       '<button class="menu-item' + (it.danger ? ' danger' : '') + '" data-act="menuPick" data-i="' + i + '">' + T.ic(it.ic || 'info') + T.esc(it.label) + '</button>').join('') +
       '<button class="btn plain" data-act="sheetNo">סגירה</button>');
     T.A.menuPick = (el) => { const it = items[+el.getAttribute('data-i')]; T.closeSheet(); if (it && it.act) it.act(); };
@@ -56,9 +56,15 @@
     toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
   };
 
-  T.viewer = (src) => {
+  /** A picture full screen. k: its message, to answer it, delete it etc. from here too (keypad phones can't hold). */
+  T.viewer = (src, k, title) => {
     T.sheet('', null);
-    T.$('#layer').innerHTML = '<button class="viewer" data-act="closeViewer" aria-label="סגירת התמונה"><img src="' + src + '" alt=""></button>';
+    T.$('#layer').innerHTML = '<button class="viewer" data-act="closeViewer" aria-label="סגירת התמונה"><img src="' + src + '" alt=""></button>' +
+      ((k || title) ? '<div class="viewer-bar">' + (title ? '<b><bdi>' + T.esc(title) + '</bdi></b>' : '<span></span>') +
+        (k ? '<button class="btn small" data-act="viewerMenu" data-k="' + T.esc(k) + '">' + T.ic('more') + 'פעולות</button>' : '') + '</div>' : '');
+    const b = T.$('#layer .viewer-bar .btn');
+    if (b && document.documentElement.classList.contains('kbd')) b.focus();
   };
+  T.A.viewerMenu = (el) => { const k = el.getAttribute('data-k'); T.closeSheet(); const msg = T.$('.msg[data-k="' + k + '"]'); if (msg) T.msgMenuFor(msg); };
   T.A.closeViewer = () => T.closeSheet();
 })();

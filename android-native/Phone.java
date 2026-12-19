@@ -103,6 +103,12 @@ final class Phone {
 
     /** Sends the app itself (its APK) with Android's share menu, e.g. by Bluetooth to a friend's phone. */
     /** Opens a web page (the explanation site). False when the phone has no browser (many kosher phones). */
+    /** This app's notification settings (on Xiaomi: "floating notifications" and the lock screen are switched on there). */
+    static boolean openNotifSettings(Activity a) {
+        if (Build.VERSION.SDK_INT >= 26 && open(a, new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, a.getPackageName()))) return true;
+        return openAppSettings(a);
+    }
+
     static boolean openUrl(Activity a, String url) {
         if (url == null || !url.startsWith("https://")) return false;
         return open(a, new Intent(Intent.ACTION_VIEW, Uri.parse(url)));

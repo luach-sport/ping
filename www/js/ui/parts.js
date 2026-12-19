@@ -67,6 +67,10 @@
     };
     next();
   };
-  T.A.openImg = (el) => { const img = T.$('img', el); if (img) T.viewer(img.src); };
+  T.A.openImg = (el) => {
+    if (T.justSwiped && T.justSwiped()) return; // the picture was held to open its menu
+    const img = T.$('img', el), msg = el.closest ? el.closest('.msg') : null;
+    if (img) T.viewer(img.src, msg ? msg.getAttribute('data-k') : null);
+  };
 
 })();

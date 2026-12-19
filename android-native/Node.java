@@ -116,6 +116,16 @@ final class Node {
     Env dm(String to, String text, String img) throws Exception { return send(to, text, img, null); }
 
     /** A status for 24 hours: text on a coloured background, or a picture with a caption. */
+    /** A reaction (an emoji) to a message in a chat, like in WhatsApp; "" takes mine away. Each person has one per message. */
+    Env react(String key, String emoji) throws Exception {
+        Env target = byKey(key);
+        String chat = target == null ? null : chatOf(target);
+        if (chat == null) throw new IllegalStateException("not a chat message");
+        String em = emoji == null ? "" : emoji.trim();
+        if (em.length() > 16) throw new IllegalStateException("not one emoji");
+        return writeInChat(chat, "rx", "rx", "rx", new JSONObject().put("r", key).put("e", em));
+    }
+
     Env status(String text, String img, int bg) throws Exception {
         JSONObject c = content(text, img, MAX_IMAGE_B64).put("bg", bg);
         return write("st", "", net.key, c);
@@ -664,6 +674,7 @@ final class Node {
         String admin = store.adminId();
         boolean iAmAdmin = amAdmin();
         Set<String> deleted = new HashSet<>(), got = new HashSet<>(), read = new HashSet<>();
+        Map<String, Map<String, Object[]>> reactions = new HashMap<>(); // message → person → [emoji, time]
         List<Env> msgs = new ArrayList<>();
         for (Env e : store.all()) {
             if ("del".equals(e.y)) {
@@ -675,6 +686,15 @@ final class Node {
                 JSONObject c = decode(e);
                 JSONArray r = c == null ? null : c.optJSONArray("r");
                 for (int i = 0; r != null && i < r.length(); i++) { got.add(r.optString(i)); if ("rd".equals(e.y)) read.add(r.optString(i)); }
+            } else if ("rx".equals(e.y)) {
+                JSONObject c = decode(e);
+                String r = c == null ? "" : c.optString("r");
+                Env target = r.isEmpty() ? null : byKey(r);
+                if (target == null || !chat.equals(chatOf(target)) || store.isBanned(e.a)) continue;
+                Map<String, Object[]> byPerson = reactions.get(r);
+                if (byPerson == null) { byPerson = new HashMap<>(); reactions.put(r, byPerson); }
+                Object[] was = byPerson.get(e.a);
+                if (was == null || (Long) was[1] <= e.t) byPerson.put(e.a, new Object[] { c.optString("e"), e.t });
             } else if (chat.equals(chatOf(e))) msgs.add(e);
         }
         Map<String, String> ed = edits();
@@ -693,7 +713,17 @@ final class Node {
                 String q = c.optString("q", "");
                 Env qe = q.isEmpty() ? null : byKey(q);
                 JSONObject qc = qe == null ? null : decode(qe);
-                if (qc != null && !deleted.contains(q)) m.put("q", new JSONObject().put("k", q).put("a", qe.a).put("x", ed.containsKey(q) ? ed.get(q) : qc.optString("x")).put("img", qc.optBoolean("img")));
+                if (qc != null && !deleted.contains(q)) m.put("q", new JSONObject().put("k", q).put("a", qe.a).put("x", ed.containsKey(q) ? ed.get(q) : qc.optString("x")).put("img", qc.optBoolean("img"))
+                    .put("st", "st".equals(qe.y)).put("bg", qc.optInt("bg")));
+                Map<String, Object[]> rs = reactions.get(e.key());
+                if (rs != null) {
+                    JSONArray rx = new JSONArray();
+                    for (Map.Entry<String, Object[]> r : rs.entrySet()) {
+                        String em = (String) r.getValue()[0];
+                        if (!em.isEmpty()) rx.put(new JSONObject().put("u", r.getKey()).put("e", em).put("t", r.getValue()[1]));
+                    }
+                    if (rx.length() > 0) m.put("rx", rx);
+                }
             }
             out.put(m);
         }

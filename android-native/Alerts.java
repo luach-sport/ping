@@ -21,7 +21,7 @@ import org.json.JSONObject;
  */
 final class Alerts {
     static final String CH_RUN = "run", CH_NEW = "new", CH_UPD = "upd";
-    static final int ID_RUN = 1, ID_UPDATE = 5, ID_UPDATE_PROGRESS = 6, ID_MINYAN = 7, ID_BOARD = 8;
+    static final int ID_RUN = 1, ID_UPDATE = 5, ID_UPDATE_PROGRESS = 6, ID_MINYAN = 7, ID_BOARD = 8, ID_TEST = 9;
     static final String EXTRA_CHAT = "ping_chat", REPLY_KEY = "ping_reply";
 
     /** chat → the last lines shown in its notification (cleared when the chat is read). */
@@ -61,12 +61,23 @@ final class Alerts {
         channels(c);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, ch) : new Notification.Builder(c);
         b.setSmallIcon(R.drawable.ic_stat_ping).setColor(0xFF1F4E8C).setContentIntent(openApp(c, null));
+        if (CH_NEW.equals(ch)) b.setCategory(Notification.CATEGORY_MESSAGE); // pops up like a chat message
         return b;
     }
 
     // ---------------------------------------------------------------------------------------------------
     // new messages
     // ---------------------------------------------------------------------------------------------------
+    /** A test notification, a few seconds after the button, so the user can see whether notifications pop up. */
+    @SuppressWarnings("deprecation")
+    static void test(Context c) {
+        Notification.Builder b = builder(c, CH_NEW).setContentTitle("התראת ניסיון מפינג").setContentText("ככה תיראה הודעה חדשה. אם זה קפץ למעלה, הכל מוכן.")
+            .setAutoCancel(true).setContentIntent(openApp(c, null));
+        if (Build.VERSION.SDK_INT >= 21) b.setCategory(Notification.CATEGORY_MESSAGE);
+        if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
+        try { nm(c).notify(ID_TEST, b.build()); } catch (Exception ignored) { }
+    }
+
     static int chatId(String chat) { return 1000 + (chat.hashCode() & 0x7FFF); }
 
     /** New envelopes from another phone: one notification per chat, with its last lines. */
@@ -78,6 +89,7 @@ final class Alerts {
         for (Env e : fresh) {
             if (me.equals(e.a) || node.store.isBanned(e.a)) continue;
             if ("mny".equals(e.y) || "brd".equals(e.y)) { if (!MainActivity.visible) board(c, node, e); continue; }
+            if ("rx".equals(e.y)) { reaction(node, e, me, touched); continue; }
             if (!"post".equals(e.y) && !"dm".equals(e.y) && !"gm".equals(e.y)) continue;
             String chat = node.chatOf(e);
             if (chat == null) continue;
@@ -100,6 +112,28 @@ final class Alerts {
         }
         if (MainActivity.visible) { synchronized (lines) { for (String chat : touched.keySet()) lines.remove(chat); } return; }
         for (Map.Entry<String, Boolean> t : touched.entrySet()) showChat(c, node, t.getKey(), t.getValue(), true);
+    }
+
+    /** Someone reacted with an emoji to my message: "משה הגיב 👍 על: ...". */
+    private static void reaction(Node node, Env e, String me, Map<String, Boolean> touched) {
+        JSONObject x = node.decode(e);
+        if (x == null || x.optString("e").isEmpty()) return;
+        Env target = node.byKey(x.optString("r"));
+        if (target == null || !me.equals(target.a)) return;
+        String chat = node.chatOf(target);
+        if (chat == null) return;
+        JSONObject t = node.decode(target);
+        String what = t == null ? "" : t.optString("x");
+        if (what.isEmpty() && t != null && t.optBoolean("img")) what = "📷 תמונה";
+        if (what.length() > 60) what = what.substring(0, 60) + "…";
+        String line = node.nameOf(e.a) + " הגיב " + x.optString("e") + (what.isEmpty() ? "" : " על: " + what);
+        synchronized (lines) {
+            ArrayList<String> l = lines.get(chat);
+            if (l == null) { l = new ArrayList<>(); lines.put(chat, l); }
+            l.add(line);
+            while (l.size() > 7) l.remove(0);
+        }
+        if (!touched.containsKey(chat)) touched.put(chat, false);
     }
 
     /** Someone is missing for a minyan, or the admin changed the board. */

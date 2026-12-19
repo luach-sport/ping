@@ -18,6 +18,9 @@
       list.push({ id: 'auto', done: !!T.prefs.get('autostart', false), title: 'שיאומי: הפעלה אוטומטית',
         text: 'בטלפוני שיאומי חייבים לאשר "הפעלה אוטומטית" (Autostart), אחרת הטלפון סוגר את פינג ברקע. במסך שנפתח מחפשים את פינג ומדליקים את המתג. אם נפתח מסך אחר: "חיסכון בסוללה" ← "ללא הגבלות".',
         btn: 'פתיחה', act: 'gAuto', manual: true });
+      list.push({ id: 'float', done: !!T.prefs.get('floatNotif', false), title: 'שיאומי: התראות קופצות',
+        text: 'בשיאומי ההתראות לא קופצות למעלה עד שמדליקים את זה. במסך שנפתח: "הודעות חדשות" ← מדליקים "התראות צפות" (Floating) ו"מסך נעילה".',
+        btn: 'פתיחה', act: 'gNotif', manual: true, doneAct: 'gNotifDone' });
     }
     return list;
   };
@@ -33,8 +36,9 @@
         '<div class="list">' + list.map((s, i) => '<div class="check' + (s.done ? ' done' : '') + '"><span class="mark">' + (s.done ? T.ic('check') : (i + 1)) + '</span>' +
           '<div class="body"><b>' + T.esc(s.title) + '</b>' + (s.done ? '' : '<span class="small muted">' + T.esc(s.text) + '</span>') +
           (s.done || !s.manual ? '' : '<div class="row-btns"><button class="btn small" data-act="' + s.act + '">' + T.esc(s.btn) + '</button>' +
-            '<button class="btn small plain" data-act="gAutoDone">הדלקתי</button></div>') +
+            '<button class="btn small plain" data-act="' + (s.doneAct || 'gAutoDone') + '">הדלקתי</button></div>') +
           '</div></div>').join('') + '</div>' +
+        '<button class="btn plain" data-act="gTestNotif">' + T.ic('bell') + 'התראת ניסיון</button>' +
         '<button class="btn' + (left ? ' plain' : '') + '" data-act="gDone">' + (left ? 'אחר כך' : p.first ? 'הכל מוכן, לצ\'אטים' : 'הכל מוכן') + '</button>' +
         '</div>';
     }
@@ -62,6 +66,10 @@
   T.A.gBat = () => T.N.call('openBattery').then(after);
   T.A.gAuto = () => T.N.call('openAutostart').then(after);
   T.A.gAutoDone = () => { T.prefs.set('autostart', true); T.R.refresh(); };
+  T.A.gNotif = () => T.N.call('openNotifSettings').then(after);
+  T.A.gNotifDone = () => { T.prefs.set('floatNotif', true); T.R.refresh(); };
+  /** A notification in 4 seconds: press Home (or lock the phone) and see whether it pops up. */
+  T.A.gTestNotif = () => T.N.call('testNotif').then(() => T.toast('בעוד 4 שניות תגיע התראת ניסיון. אפשר ללחוץ "בית" ולראות אם היא קופצת'));
   T.A.gDone = () => {
     T.N.call('run', { on: true }).then((s) => { T.D.state = s; });
     if (T.R.cur().p.first) T.R.go('chats', {}, { root: true }); else T.R.back();

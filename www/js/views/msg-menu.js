@@ -3,7 +3,11 @@
   'use strict';
   const T = window.T;
   T.A.msgMenu = (el) => {
-    if (T.justSwiped && T.justSwiped()) return; // that was a swipe to answer, not a tap
+    if (T.justSwiped && T.justSwiped()) return; // that was a swipe to answer (or a hold), not a tap
+    T.msgMenuFor(el);
+  };
+  /** The menu of one message (from a tap, holding it, or the picture viewer): reactions on top, then the actions. */
+  T.msgMenuFor = (el) => {
     const m = T.chatItem(el.getAttribute('data-k'));
     if (!m || m.del) return;
     const id = T.R.cur().p.id, items = [];
@@ -18,7 +22,16 @@
       } });
     }
     const when = T.dayName(m.t) + ' ' + T.clock(m.t) + (m.mine && id.indexOf('g:') < 0 && id !== 'main' ? (m.read ? ' · נקרא' : m.got ? ' · נמסר' : ' · בדרך') : '');
-    T.menu(when, items);
+    const myRx = (m.rx || []).filter((r) => r.u === T.D.view.me)[0];
+    const top = T.$('#chat-text') ? '<div class="react-row">' + T.QUICK.map((e) => '<button class="em' + (myRx && myRx.e === e ? ' on' : '') + '" data-act="reactPick" data-e="' + e + '" aria-label="תגובה ' + e + '">' + e + '</button>').join('') +
+      '<button class="em more" data-act="reactMore" aria-label="עוד אימוג\'י">' + T.ic('plus') + '</button></div>' : '';
+    T.menu(when, items, top);
+    T.A.reactPick = (b) => { const e = b.getAttribute('data-e'); T.closeSheet(); T.react(m.k, myRx && myRx.e === e ? '' : e); };
+    T.A.reactMore = () => {
+      T.sheet('<h2>תגובה</h2>' + T.emojiGrid('reactAny') + '<button class="btn plain" data-act="sheetNo">סגירה</button>');
+      T.A.reactAny = (b) => { T.closeSheet(); T.react(m.k, b.getAttribute('data-e')); };
+      T.A.sheetNo = () => T.closeSheet();
+    };
   };
   const copy = (text) => {
     try {

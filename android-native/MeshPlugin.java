@@ -103,6 +103,12 @@ public class MeshPlugin extends Plugin {
 
     @PluginMethod public void board(PluginCall call) { act(call, () -> mesh.node.board(call.getArray("s"))); }
 
+    @PluginMethod public void react(PluginCall call) { act(call, () -> mesh.node.react(call.getString("k", ""), call.getString("e", ""))); }
+    @PluginMethod public void openNotifSettings(PluginCall call) { screen(call, Phone.openNotifSettings(getActivity())); }
+    @PluginMethod public void testNotif(PluginCall call) {
+        mesh.h.postDelayed(() -> Alerts.test(getContext()), 4_000);
+        call.resolve(new JSObject());
+    }
     @PluginMethod public void edit(PluginCall call) { act(call, () -> mesh.node.edit(call.getString("k", ""), call.getString("x", ""))); }
 
     /** The chat a tapped notification wants to open (once), or "". */

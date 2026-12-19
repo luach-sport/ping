@@ -15,3 +15,9 @@
 .toast.show { opacity: 1; transform: none; }
 .viewer { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: #000; z-index: 25; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; width: 100%; }
 .viewer img { max-height: 100%; object-fit: contain; }
+
+/* the bar under a picture shown big: whose photo, or the message's actions */
+.viewer-bar { position: fixed; bottom: 0; right: 0; left: 0; z-index: 26; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 14px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.75)); color: #fff; }
+.viewer-bar .btn { width: auto; margin: 0; }
+.pic.tappable { cursor: zoom-in; }

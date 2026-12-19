@@ -27,7 +27,7 @@
     }
   };
 
-  const member = (x, canManage, isAdmin) => '<button class="wa-row" data-act="giMember" data-id="' + x.id + '"' + (canManage ? ' data-manage="1"' : '') + '>' + T.pic(x, 's') +
+  const member = (x, canManage, isAdmin) => '<button class="wa-row" data-act="giMember" data-id="' + x.id + '"' + (canManage ? ' data-manage="1"' : '') + '>' + T.picView(x, 's') +
     '<span class="body"><span class="line1"><span class="name"><bdi>' + T.esc(x.me ? 'אני' : x.n || '…') + '</bdi></span>' + (isAdmin ? '<span class="tag green">מנהל</span>' : '') + '</span>' +
     '<span class="sub" dir="auto">' + T.esc(x.ab || x.c || '') + '</span></span></button>';
 

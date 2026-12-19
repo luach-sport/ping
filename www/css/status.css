@@ -33,3 +33,9 @@
 .st-write .preview img { max-width: 100%; max-height: 100%; }
 .st-write input { flex: 1; border: 0; border-radius: 22px; padding: 10px 14px; min-height: 44px; background: rgba(255, 255, 255, 0.95); color: #1B2230; }
 .viewer-st .views { align-self: center; margin: 6px 0 16px; border: 0; background: rgba(0, 0, 0, 0.35); color: #fff; border-radius: 20px; padding: 8px 16px; display: flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; }
+/* stopping a status (hold it, or the button), and answering it */
+.viewer-st.paused .bars span.now i { animation-play-state: paused; }
+.viewer-st .st-reply { display: flex; gap: 6px; padding: 8px; align-items: center; }
+.viewer-st .st-reply input { flex: 1; min-width: 0; border: 0; border-radius: 99px; padding: 10px 14px; font: inherit; background: rgba(255, 255, 255, 0.92); color: #111; }
+.viewer-st .st-reply button { width: 42px; height: 42px; border-radius: 50%; border: 0; background: #2E7D5B; color: #fff; display: grid; place-items: center; }
+.viewer-st .st-reply button .i { width: 20px; height: 20px; }

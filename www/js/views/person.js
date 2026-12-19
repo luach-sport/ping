@@ -8,7 +8,7 @@
     render: (p) => {
       const x = T.D.person(p.id), me = T.D.view && T.D.view.me === p.id;
       const groups = T.D.view ? T.D.view.groups.filter((g) => g.m.indexOf(p.id) >= 0) : [];
-      let html = '<div class="info-top">' + T.pic(x, 'xl') + '<h2><bdi>' + T.esc(x.n || 'בלי שם') + '</bdi></h2>' +
+      let html = '<div class="info-top">' + T.picView(x, 'xl') + '<h2><bdi>' + T.esc(x.n || 'בלי שם') + '</bdi></h2>' +
         (x.c ? '<span class="muted">' + T.esc(x.c) + '</span>' : '') +
         '<span>' + (x.adm ? '<span class="tag gold">מנהל הרשת</span> ' : '') + (x.ban ? '<span class="tag red">חסום</span>' : '') + '</span>' +
         (x.t && !me ? '<span class="small faint">פעילות אחרונה ' + T.esc(T.ago(x.t)) + '</span>' : '') +

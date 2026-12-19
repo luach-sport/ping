@@ -21,7 +21,20 @@
     return true;
   };
 
-  const quoteHtml = (q) => '<span class="quote"><b>' + T.esc(T.D.name(q.a)) + '</b><span dir="auto">' + T.esc((q.img ? '📷 ' : '') + (q.x || (q.img ? 'תמונה' : ''))) + '</span></span>';
+  const quoteHtml = (q) => q.st
+    ? '<span class="quote st"><b>' + T.esc(q.a === T.D.view.me ? 'הסטטוס שלך' : 'הסטטוס של ' + T.D.name(q.a)) + '</b><span dir="auto">' + T.esc((q.img ? '📷 ' : '') + (q.x || (q.img ? 'תמונה' : ''))) + '</span>' +
+      (q.img ? '' : '<i style="background:' + T.ST_COLORS[(q.bg || 0) % T.ST_COLORS.length] + '"></i>') + '</span>'
+    : '<span class="quote"><b>' + T.esc(T.D.name(q.a)) + '</b><span dir="auto">' + T.esc((q.img ? '📷 ' : '') + (q.x || (q.img ? 'תמונה' : ''))) + '</span></span>';
+
+  /** The emoji under a message: each one with how many, mine marked. A tap shows who. */
+  const reactHtml = (m) => {
+    if (!m.rx || !m.rx.length) return '';
+    const by = {};
+    m.rx.forEach((r) => { (by[r.e] = by[r.e] || []).push(r.u); });
+    const mine = m.rx.some((r) => r.u === T.D.view.me);
+    return '<button class="reacts' + (mine ? ' mine' : '') + '" data-act="reactWho" data-k="' + T.esc(m.k) + '" aria-label="תגובות">' +
+      Object.keys(by).map((e) => e + (by[e].length > 1 ? '<small>' + by[e].length + '</small>' : '')).join('') + '</button>';
+  };
 
   /** The text of a message, with "@name" of tagged people highlighted (me more strongly). */
   const textHtml = (m) => {
@@ -49,7 +62,7 @@
       const meta = '<span class="meta">' + (m.ed && !m.del ? 'נערכה · ' : '') + T.clock(m.t) + (m.mine && !isGroup && !m.del ? ' ' + T.ticks(m) : '') + '</span>';
       const body = m.del ? '<span class="deleted">🚫 ' + (m.mine ? 'מחקת את ההודעה' : 'ההודעה נמחקה') + '</span>'
         : (m.q ? quoteHtml(m.q) : '') + (m.img ? T.imgSlot(m.k) : '') + (m.x ? '<span class="txt" dir="auto">' + textHtml(m) + '</span>' : '');
-      html += '<div class="msg ' + (m.mine ? 'out' : 'in') + (first ? ' first' : '') + '" tabindex="0" data-act="msgMenu" data-k="' + T.esc(m.k) + '">' + who + body + meta + '</div>';
+      html += '<div class="msg ' + (m.mine ? 'out' : 'in') + (first ? ' first' : '') + (m.rx && m.rx.length && !m.del ? ' has-rx' : '') + '" tabindex="0" data-act="msgMenu" data-k="' + T.esc(m.k) + '">' + who + body + meta + (m.del ? '' : reactHtml(m)) + '</div>';
       prev = m;
     });
     return html;
@@ -57,7 +70,7 @@
 
   const load = (id, toBottom) => T.N.call('chat', { chat: id, max: 400 }).then((r) => {
     items = (r && r.items) || [];
-    const s = JSON.stringify(items.map((m) => [m.k, m.got, m.read, m.del, m.x]));
+    const s = JSON.stringify(items.map((m) => [m.k, m.got, m.read, m.del, m.x, m.rx]));
     const box = T.$('#msgs');
     if (!box) return;
     if (s !== sig || toBottom) {
@@ -88,7 +101,8 @@
     render: (p) => {
       sig = ''; pic = null; quote = null;
       return '<div class="chat-wrap"><div class="msgs" id="msgs"></div><div id="mention"></div><div id="reply"></div>' +
-        (canWrite(p.id) ? '<div class="bar"><div class="field-pill"><textarea id="chat-text" rows="1" maxlength="2000" placeholder="הודעה"></textarea>' +
+        (canWrite(p.id) ? '<div id="emoji-panel" hidden></div><div class="bar"><div class="field-pill"><button class="ib" data-act="chatEmoji" aria-label="אימוג\'י">' + T.ic('smile') + '</button>' +
+          '<textarea id="chat-text" rows="1" maxlength="2000" placeholder="הודעה"></textarea>' +
           '<button class="ib" data-act="chatPic" aria-label="תמונה">' + T.ic('camera') + '</button></div>' +
           '<button class="go" data-act="chatSend" aria-label="שליחה">' + T.ic('send') + '</button></div>'
           : '<div class="bar-note">' + (T.D.view && T.D.view.banned ? 'החשבון חסום, אי אפשר לשלוח' : 'אתה כבר לא בקבוצה הזאת') + '</div>') + '</div>';
@@ -146,16 +160,27 @@
   // ---------- swipe a message to the side to answer it ----------
   const swipe = (box) => {
     if (!box) return;
-    let el = null, x0 = 0, y0 = 0, dx = 0, sideways = false;
+    let el = null, x0 = 0, y0 = 0, dx = 0, sideways = false, hold = null;
     box.addEventListener('touchstart', (e) => {
       el = e.target.closest ? e.target.closest('.msg') : null;
       if (!el) return;
       x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; sideways = false;
       el.style.transition = 'none';
+      // Holding a message (a picture too) opens its menu, like in WhatsApp; a short tap on a picture still opens it
+      const target = el;
+      clearTimeout(hold);
+      hold = setTimeout(() => {
+        hold = null;
+        if (sideways) return;
+        swiped = Date.now() + 400; // the tap that ends this hold must not open the picture as well
+        try { if (navigator.vibrate) navigator.vibrate(15); } catch (err) { /* no vibration */ }
+        T.msgMenuFor(target);
+      }, 480);
     }, { passive: true });
     box.addEventListener('touchmove', (e) => {
       if (!el) return;
       const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+      if (Math.abs(mx) > 10 || Math.abs(my) > 10) { clearTimeout(hold); hold = null; }
       if (!sideways && Math.abs(mx) > 12 && Math.abs(mx) > Math.abs(my) * 1.5) sideways = true;
       if (!sideways) return;
       dx = Math.max(-80, Math.min(80, mx));
@@ -163,6 +188,7 @@
       el.classList.toggle('swipe-ok', Math.abs(dx) > 55);
     }, { passive: true });
     box.addEventListener('touchend', () => {
+      clearTimeout(hold); hold = null;
       if (!el) return;
       const target = el;
       target.style.transition = 'transform .18s';
@@ -178,10 +204,38 @@
   let swiped = 0;
   T.justSwiped = () => Date.now() - swiped < 400;
 
+  // ---------- emoji ----------
+  T.A.chatEmoji = () => {
+    const panel = T.$('#emoji-panel');
+    if (!panel) return;
+    if (!panel.hidden) { panel.hidden = true; return; }
+    panel.innerHTML = T.emojiGrid('chatEm');
+    panel.hidden = false;
+    const first = T.$('.em', panel);
+    if (first && document.documentElement.classList.contains('kbd')) first.focus();
+  };
+  T.A.chatEm = (el) => { const ta = T.$('#chat-text'); if (ta) T.insertAt(ta, el.getAttribute('data-e')); };
+
   T.A.chatInfo = () => {
     const id = T.R.cur().p.id;
     if (id === 'main' || id.indexOf('g:') === 0) T.R.go('groupInfo', { id }); else T.R.go('person', { id });
   };
+  /** Who reacted to a message, and with what. */
+  T.A.reactWho = (el) => {
+    const m = T.chatItem(el.getAttribute('data-k'));
+    if (!m || !m.rx) return;
+    const me = T.D.view.me;
+    T.sheet('<h2>תגובות</h2><div class="wa-list" style="max-height:55vh;overflow-y:auto">' + m.rx.slice().sort((a, b) => b.t - a.t).map((r) =>
+      '<div class="wa-row" style="cursor:default;min-height:56px">' + T.pic(T.D.person(r.u), 's') + '<span class="body"><span class="name"><bdi>' +
+      T.esc(r.u === me ? 'אתה' : T.D.name(r.u)) + '</bdi></span>' + (r.u === me ? '<span class="sub">לחיצה על האימוג\'י מבטלת</span>' : '') + '</span>' +
+      (r.u === me ? '<button class="react-big" data-act="reactOff" data-k="' + T.esc(m.k) + '">' + r.e + '</button>' : '<span class="react-big">' + r.e + '</span>') + '</div>').join('') + '</div>' +
+      '<button class="btn plain" data-act="sheetNo">סגירה</button>');
+    T.A.sheetNo = () => T.closeSheet();
+  };
+  T.A.reactOff = (el) => { T.closeSheet(); T.react(el.getAttribute('data-k'), ''); };
+  /** Sends a reaction ("" = take mine away) and shows it at once. */
+  T.react = (k, e) => T.N.call('react', { k, e }).then(() => { sig = ''; const id = T.R.cur().p.id; if (id) load(id, false); }, () => T.toast('לא הצלחתי'));
+
   T.A.chatPic = () => T.pickImage().then((p) => { if (p) { pic = p; replyBox(); } });
   T.A.chatClear = () => {
     if (editing) { const ta = T.$('#chat-text'); if (ta) ta.value = ''; }
@@ -211,6 +265,7 @@
       el.disabled = false;
       ta.value = ''; ta.style.height = 'auto';
       pic = null; quote = null; editing = null; tagged = []; replyBox(); mentionBox(null);
+      const ep = T.$('#emoji-panel'); if (ep) ep.hidden = true;
       load(id, true);
       T.D.loadView();
     }, (e) => { el.disabled = false; T.toast('לא נשלח: ' + (e && e.message ? e.message : e)); });

@@ -3,6 +3,8 @@
   'use strict';
   const T = window.T;
   let order = [], ai = 0, ii = 0, timer = null, watched = [];
+  const SHOW = 5000;
+  let startedAt = 0, left = SHOW, paused = false, held = 0;
   T.ST_COLORS = ['#1F4E8C', '#2E7D5B', '#8C3B1F', '#6B3F8C', '#B5651D', '#1F7A8C', '#8C1F4E', '#3B3B3B'];
 
   const itemsOf = (a) => {
@@ -22,17 +24,56 @@
     const stage = it.img ? '<img id="st-img" alt="">' : '<div class="txt" dir="auto">' + T.esc(it.x) + '</div>';
     T.$('#layer').innerHTML = '<div class="viewer-st" style="background:' + (it.img ? '#000' : T.ST_COLORS[it.bg % T.ST_COLORS.length]) + '">' +
       '<div class="bars">' + items.map((x, i) => '<span class="' + (i < ii ? 'done' : i === ii ? 'now' : '') + '"><i></i></span>').join('') + '</div>' +
-      '<div class="head"><button data-act="stClose" aria-label="סגירה">' + T.ic('back') + '</button>' + T.pic(T.D.person(a), 's') +
+      '<div class="head"><button data-act="stClose" aria-label="סגירה">' + T.ic('back') + '</button>' + T.picView(T.D.person(a), 's') +
       '<span class="t"><b><bdi>' + T.esc(mine ? 'הסטטוס שלי' : T.D.name(a)) + '</bdi></b><span>' + T.esc(T.ago(it.t)) + '</span></span>' +
-      (mine ? '<button data-act="stDel" aria-label="מחיקה">' + T.ic('trash') + '</button>' : '<button data-act="stReply" aria-label="תשובה בפרטי">' + T.ic('reply') + '</button>') + '</div>' +
+      '<button data-act="stPause" id="st-pause" aria-label="עצירה">' + T.ic('pause') + '</button>' +
+      (mine ? '<button data-act="stDel" aria-label="מחיקה">' + T.ic('trash') + '</button>' : '') + '</div>' +
       '<div class="stage">' + stage + '<button class="tap prev" data-act="stPrev" aria-label="הקודם"></button><button class="tap next" data-act="stNext" aria-label="הבא"></button></div>' +
       (it.img && it.x ? '<div class="cap" dir="auto">' + T.esc(it.x) + '</div>' : '') +
-      (views ? '<button class="views" data-act="stViews">' + T.ic('eye') + (views.length ? T.plural(views.length, 'צפייה אחת', 'צפיות') : 'עוד אין צפיות') + '</button>' : '') + '</div>';
+      (views ? '<button class="views" data-act="stViews">' + T.ic('eye') + (views.length ? T.plural(views.length, 'צפייה אחת', 'צפיות') : 'עוד אין צפיות') + '</button>' : '') +
+      (!mine && !(T.D.view && T.D.view.banned) ? '<div class="st-reply"><input id="st-ans" maxlength="500" placeholder="תשובה…" autocomplete="off">' +
+        '<button data-act="stSend" aria-label="שליחת תשובה">' + T.ic('send') + '</button></div>' : '') + '</div>';
     T.loadPhotos(T.$('#layer'));
     if (it.img) T.D.image(it.k).then((u) => { const im = T.$('#st-img'); if (im && u) im.src = u; });
-    timer = setTimeout(next, 5000);
+    paused = false; left = SHOW; run();
+    hooks();
     if (document.documentElement.classList.contains('kbd')) { const b = T.$('#layer .tap.next'); if (b) b.focus(); }
   };
+
+  // ---------- stopping and going on: hold the picture, tap the button, or start typing an answer ----------
+  const run = () => { clearTimeout(timer); startedAt = Date.now(); timer = setTimeout(next, left); };
+  const pause = () => {
+    if (paused) return;
+    paused = true; clearTimeout(timer); left = Math.max(300, left - (Date.now() - startedAt));
+    const v = T.$('#layer .viewer-st'); if (v) v.classList.add('paused');
+    const b = T.$('#st-pause'); if (b) { b.innerHTML = T.ic('play'); b.setAttribute('aria-label', 'המשך'); }
+  };
+  const resume = () => {
+    if (!paused) return;
+    paused = false;
+    const v = T.$('#layer .viewer-st'); if (v) v.classList.remove('paused');
+    const b = T.$('#st-pause'); if (b) { b.innerHTML = T.ic('pause'); b.setAttribute('aria-label', 'עצירה'); }
+    run();
+  };
+  const hooks = () => {
+    const stage = T.$('#layer .stage'), ans = T.$('#st-ans');
+    if (stage) {
+      let t = null;
+      const down = () => { clearTimeout(t); t = setTimeout(() => { held = Date.now(); pause(); }, 220); };
+      const up = () => { clearTimeout(t); if (held && Date.now() - held < 60000) { resume(); held = Date.now(); } };
+      stage.addEventListener('touchstart', down, { passive: true });
+      stage.addEventListener('touchend', up, { passive: true });
+      stage.addEventListener('mousedown', down);
+      stage.addEventListener('mouseup', up);
+    }
+    if (ans) {
+      ans.addEventListener('focus', pause);
+      ans.addEventListener('blur', () => { if (!ans.value.trim()) resume(); });
+      ans.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); T.A.stSend(); } });
+    }
+  };
+  /** A tap right after holding only lets go: it doesn't move to the next one. */
+  const wasHold = () => { const h = held && Date.now() - held < 400; held = 0; return h; };
 
   const next = () => {
     const items = itemsOf(order[ai]);
@@ -76,10 +117,21 @@
     T.A.sheetNo = () => T.closeSheet();
   };
 
-  T.A.stNext = next;
-  T.A.stPrev = prev;
+  T.A.stNext = () => { if (!wasHold()) next(); };
+  T.A.stPrev = () => { if (!wasHold()) prev(); };
   T.A.stClose = () => T.closeSheet();
-  T.A.stReply = () => { const a = order[ai]; T.closeSheet(); T.R.go('chat', { id: a }); };
+  T.A.stPause = () => { if (paused) resume(); else pause(); };
+  /** An answer to a status goes to its owner as a private message, with the status shown above it (like WhatsApp). */
+  T.A.stSend = () => {
+    const ans = T.$('#st-ans'), a = order[ai], it = itemsOf(a)[ii];
+    const x = ans ? ans.value.trim() : '';
+    if (!x || !it) { if (ans) ans.focus(); return; }
+    ans.value = '';
+    T.N.call('send', { chat: a, x, i: '', q: it.k, mn: [] }).then(() => {
+      T.toast('התשובה נשלחה ל' + T.D.name(a) + ' בפרטי');
+      ans.blur(); resume();
+    }, () => { ans.value = x; T.toast('לא נשלח'); });
+  };
   T.A.stDel = () => {
     clearTimeout(timer);
     const it = itemsOf(order[ai])[ii];

@@ -41,6 +41,7 @@
   S.images[pic.k] = 'pic';
   const mz = msg('main', david, 'Mazal tov to Avraham!', 300e3);
   msg('main', shimon, 'אמן! מזל טוב', 200e3, { q: { k: mz.k, a: david, x: mz.x, img: false } });
+  mz.rx = [{ u: moshe, e: '🎉', t: now - 150e3 }, { u: shimon, e: '🎉', t: now - 140e3 }, { u: avi, e: '❤️', t: now - 100e3 }];
   msg(g1, moshe, 'מי בא לחזור על הסוגיה אחרי מנחה?', 5400e3);
   msg(g1, me, 'אני בפנים 👍', 5300e3);
   msg(g1, shimon, 'גם אני, ליד החלון. @יוסי כהן תביא את הגמרא?', 1500e3, { mn: [me] });
@@ -128,7 +129,11 @@
         case 'send': {
           const x = msg(a.chat, me, a.x || '', 0);
           if (a.i) { x.img = true; S.images[x.k] = a.i; }
-          if (a.q) { const o = S.msgs.filter((y) => y.k === a.q)[0]; if (o) x.q = { k: o.k, a: o.a, x: o.x, img: o.img }; }
+          if (a.q) {
+            const o = S.msgs.filter((y) => y.k === a.q)[0], st = S.statuses.filter((y) => y.k === a.q)[0];
+            if (o) x.q = { k: o.k, a: o.a, x: o.x, img: o.img };
+            else if (st) x.q = { k: st.k, a: st.a, x: st.x, img: st.img, st: true, bg: st.bg };
+          }
           if (a.mn && a.mn.length) x.mn = a.mn;
           changed(); return state();
         }
@@ -154,6 +159,13 @@
         case 'minyan': S.minyans.push({ k: me + ':m' + (S.seq++), a: me, t: Date.now(), tf: a.tf, pl: a.pl, w: a.w, need: a.need, x: a.x, joined: [] }); changed(); return state();
         case 'joinMinyan': S.minyans.forEach((m) => { if (m.k === a.k) { m.joined = m.joined.filter((u) => u !== me); if (a.on) m.joined.push(me); } }); changed(); return state();
         case 'board': S.board = { t: Date.now(), s: a.s }; changed(); return state();
+        case 'react': S.msgs.forEach((x) => {
+          if (x.k !== a.k) return;
+          x.rx = (x.rx || []).filter((r) => r.u !== me);
+          if (a.e) x.rx.push({ u: me, e: a.e, t: Date.now() });
+        }); changed(); return state();
+        case 'openNotifSettings': return { ok: true };
+        case 'testNotif': return {};
         case 'openUrl': window.open(a.url, '_blank'); return { ok: true };
         case 'checkUpdate': S.update.online = 'none'; changed(); return state();
         case 'installUpdate': return { ok: true };
