@@ -53,6 +53,11 @@
 
   D.unreadChats = () => (D.view ? D.view.chats.filter((c) => c.unread > 0).length : 0);
 
+  // ---------- the board and "missing for a minyan" ----------
+  D.extra = () => (D.view && D.view.extra) || { minyans: [] };
+  /** Minyans still missing people, that I haven't joined: the number on the "לוח" tab. */
+  D.openMinyans = () => D.extra().minyans.filter((m) => m.left > 0 && !m.in && !m.mine && m.w > Date.now() - 600000).length;
+
   // ---------- statuses ----------
   D.statusSeen = (k) => !!T.prefs.get('st.' + k, false);
   D.markStatusSeen = (k) => T.prefs.set('st.' + k, true);

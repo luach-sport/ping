@@ -56,6 +56,11 @@
   st(shimon, 'מחר אני חזן בשחרית, מי שרוצה ניגון מיוחד שיגיד', 7200e3, 3);
   st(rav, 'שיחה מיוחדת הערב אחרי מעריב', 20000e3, 0);
 
+  S.board = { t: now - 5 * 3600e3, s: [{ ti: 'זמני תפילות', x: 'שחרית: 7:30\nמנחה: 13:30\nמעריב: 21:45' }, { ti: 'סדרי היום', x: 'סדר א: 9:30 – 13:00\nסדר ב: 15:30 – 19:00\nסדר ג: 20:00 – 21:30' }, { ti: 'הודעות', x: 'מחר אחרי מעריב שיחה מיוחדת בבית המדרש הגדול.' }] };
+  S.minyans = [
+    { k: moshe + ':m1', a: moshe, t: now - 600e3, tf: 'מנחה', pl: 'בית המדרש הקטן', w: now + 20 * 60e3, need: 3, x: 'יש חיוב, מי שבא שיגיע 5 דקות לפני', joined: [shimon] },
+    { k: avi + ':m2', a: avi, t: now - 900e3, tf: 'מעריב', pl: 'חדר אוכל', w: now + 3 * 3600e3, need: 2, x: '', joined: [rav, david] }
+  ];
   const chatOf = (m) => (m.chat === me ? m.a : m.chat);
   const state = () => {
     const s = { joined: S.joined, run: S.run, status: S.status, near: S.near, lastSync: S.lastSync, lastNew: now, syncs: 12, canAdvertise: true, refused: '', update: S.update, lastError: '',
@@ -103,6 +108,7 @@
           const sts = {};
           S.statuses.forEach((s) => { (sts[s.a] = sts[s.a] || []).push(Object.assign({ k: s.k, t: s.t, x: s.x, img: s.img, bg: s.bg }, s.a === me ? { views: s.views || [] } : {})); });
           return { me, admin, amAdmin: me === admin, banned: false, netName: 'ישיבת אור התורה', people: T.copy(S.people), chats,
+            extra: { board: S.board, minyans: S.minyans.map((m) => Object.assign({}, m, { in: m.joined.indexOf(me) >= 0, left: Math.max(0, m.need - m.joined.length), mine: m.a === me })) },
             groups: T.copy(S.groups.filter((g) => g.m.indexOf(me) >= 0)), statuses: Object.keys(sts).map((k) => ({ a: k, items: sts[k] })), count: S.msgs.length };
         }
         case 'chat': return { items: T.copy(S.msgs.filter((x) => chatOf(x) === a.chat).map((x) => Object.assign({ mine: x.a === me }, x, x.del ? { x: '', img: false } : {}))) };
@@ -130,6 +136,7 @@
         case 'del':
           S.msgs.forEach((x) => { if (x.k === a.k) x.del = true; });
           S.statuses = S.statuses.filter((s) => s.k !== a.k);
+          S.minyans = S.minyans.filter((m) => m.k !== a.k);
           changed(); return state();
         case 'createGroup': { const gid = 'g:' + Math.random().toString(16).slice(2, 18); S.groups.push({ id: gid, n: a.name, m: [me].concat(a.members), ad: [me], by: me, created: Date.now(), left: [] }); changed(); return { chat: gid }; }
         case 'editGroup': {
@@ -144,6 +151,9 @@
         case 'edit': S.msgs.forEach((x) => { if (x.k === a.k) { x.x = a.x; x.ed = true; } }); changed(); return state();
         case 'takeChat': return { chat: '' };
         case 'statusSeen': return {};
+        case 'minyan': S.minyans.push({ k: me + ':m' + (S.seq++), a: me, t: Date.now(), tf: a.tf, pl: a.pl, w: a.w, need: a.need, x: a.x, joined: [] }); changed(); return state();
+        case 'joinMinyan': S.minyans.forEach((m) => { if (m.k === a.k) { m.joined = m.joined.filter((u) => u !== me); if (a.on) m.joined.push(me); } }); changed(); return state();
+        case 'board': S.board = { t: Date.now(), s: a.s }; changed(); return state();
         case 'checkUpdate': S.update.online = 'none'; changed(); return state();
         case 'installUpdate': return { ok: true };
         case 'openLocation': S.env.locationOn = true; return { ok: true };

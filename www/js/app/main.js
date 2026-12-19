@@ -14,7 +14,9 @@
     setInterval(() => { if (!document.hidden) T.R.refresh(); }, 60000);
     /** A tapped notification opens its chat. */
     const fromNotification = () => T.N.call('takeChat').then((r) => {
-      if (r && r.chat && T.D.state.joined) { T.R.go('chats', {}, { root: true }); T.R.go('chat', { id: r.chat }); }
+      if (!r || !r.chat || !T.D.state.joined) return;
+      if (r.chat === 'board') { T.R.go('board', {}, { root: true }); return; }
+      T.R.go('chats', {}, { root: true }); T.R.go('chat', { id: r.chat });
     }, () => {});
     T.onResume(() => setTimeout(fromNotification, 150));
     T.D.loadAll().then(() => {
