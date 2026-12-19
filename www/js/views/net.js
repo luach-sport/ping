@@ -28,6 +28,7 @@
             '<span class="side">' + T.esc(fresh ? 'בסביבה' : T.ago(p.seen)) + (p.rssi ? '<span>' + signal(p.rssi) + '</span>' : '') + '</span></div>';
         }).join('') + '</div>';
       }
+      html += diagnose(s);
       if (s.canAdvertise === false) html += '<div class="banner info">הטלפון הזה ישן מכדי להכריז על עצמו בבלוטות\'. הוא עדיין מוצא טלפונים אחרים ומחליף איתם הודעות, אבל רק כשהוא מתחיל את החיבור.</div>';
       html += '<button class="btn plain" data-act="go" data-v="guide">' + T.ic('shield') + 'בדיקת הגדרות הטלפון</button>' +
         '<button class="btn plain" data-act="netRestart">' + T.ic('power') + 'הפעלה מחדש של הרשת</button>' +
@@ -35,6 +36,31 @@
       return html;
     }
   };
+  /** What the Bluetooth search actually hears, in plain words: tells "another code" apart from "nothing at all". */
+  const diagnose = (s) => {
+    if (s.status !== 'on') return '';
+    const env = T.D.env || {};
+    let h = '<div class="section-title">בדיקה</div><div class="list">' +
+      '<div class="row" style="cursor:default"><span class="ic-box">' + T.ic('signal') + '</span><span class="grow"><span class="t1">טלפונים עם פינג שהחיפוש שומע</span>' +
+      '<span class="t2">מכל רשת, בשתי הדקות האחרונות</span></span><b>' + (s.heard || 0) + '</b></div>' +
+      '<div class="row" style="cursor:default"><span class="ic-box">' + T.ic('signal') + '</span><span class="grow"><span class="t1">הטלפון הזה מכריז על עצמו</span>' +
+      '<span class="t2">כדי שאחרים ימצאו אותו</span></span><b>' + (s.canAdvertise === false || s.advBusy ? 'לא' : 'כן') + '</b></div></div>';
+    if (s.advBusy) {
+      h += '<div class="banner warn">אפליקציה אחרת בטלפון תופסת את ההכרזה בבלוטות\', ולכן טלפונים אחרים לא מוצאים את הטלפון הזה. ' +
+        'בדרך כלל זו <b>הגרסה הישנה של האפליקציה</b> (לפני השם פינג): מסירים אותה, ואז "הפעלה מחדש של הרשת" למטה.</div>';
+    }
+    if (s.otherNet > 0) {
+      h += '<div class="banner warn">החיפוש שומע ' + (s.otherNet === 1 ? 'טלפון אחד' : s.otherNet + ' טלפונים') + ' עם פינג <b>ברשת אחרת</b>. ' +
+        'כל הטלפונים צריכים להיות באותה רשת: טלפון אחד (המנהל) פותח רשת, וכל השאר מצטרפים עם הקוד שלו (הגדרות ← הזמנת חברים אצל המנהל). ' +
+        'מי שפתח רשת משלו: הגדרות ← יציאה מהרשת, ואז הצטרפות עם הקוד הנכון.</div>';
+    } else if (!(s.heard > 0) && s.scanFor > 60000) {
+      h += '<div class="banner info">כבר יותר מדקה החיפוש לא שומע אף טלפון עם פינג. בודקים: שבטלפון השני פינג פתוח ושכתוב שם "פעיל"' +
+        (env.sdk && env.sdk < 31 ? ', ושהמיקום (GPS) דלוק בשני הטלפונים, כי בגרסה הזו של אנדרואיד בלי מיקום החיפוש לא שומע כלום' : '') +
+        '. אם זה עדיין לא עוזר: "הפעלה מחדש של הרשת" למטה.' + (s.lastError ? '<br><small dir="ltr">' + T.esc(s.lastError) + '</small>' : '') + '</div>';
+    }
+    return h;
+  };
+
   /** Bluetooth signal strength in words (dBm). */
   const signal = (r) => (r > -65 ? 'קליטה חזקה' : r > -80 ? 'קליטה בינונית' : 'קליטה חלשה');
   /** The technical reason of a failed meeting, in simple words. */

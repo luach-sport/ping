@@ -46,9 +46,10 @@ import java.util.UUID;
  */
 @SuppressWarnings({ "MissingPermission", "deprecation" })
 final class Ble {
-    static final UUID SERVICE = UUID.fromString("7d2a0001-5c3e-4b8a-9a1f-2f1b7e0c71a5");
-    static final UUID IN = UUID.fromString("7d2a0002-5c3e-4b8a-9a1f-2f1b7e0c71a5");
-    static final UUID OUT = UUID.fromString("7d2a0003-5c3e-4b8a-9a1f-2f1b7e0c71a5");
+    // פינג's own ids (not the old app's): an old copy still installed on a phone can't get in the way.
+    static final UUID SERVICE = UUID.fromString("eef60001-c079-4f7d-a2df-0fd5a50db8cb");
+    static final UUID IN = UUID.fromString("eef60002-c079-4f7d-a2df-0fd5a50db8cb");
+    static final UUID OUT = UUID.fromString("eef60003-c079-4f7d-a2df-0fd5a50db8cb");
     static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
     static final int MANUF = 0x0F7E;
     private static final long SCAN_ON_OPEN = 12_000, SCAN_OFF_OPEN = 3_000, SCAN_ON_BG = 8_000, SCAN_OFF_BG = 14_000;
@@ -104,6 +105,7 @@ final class Ble {
         if (!ad.isEnabled()) { m.status = "btoff"; m.changed(); return; }
         running = true;
         m.status = "on";
+        m.scanStarted = System.currentTimeMillis();
         try { openServer(); } catch (Exception e) { android.util.Log.w("Ping", "server", e); }
         advertise();
         scanCycle(gen);
@@ -182,10 +184,13 @@ final class Ble {
     }
 
     private final AdvertiseCallback advCb = new AdvertiseCallback() {
-        @Override public void onStartSuccess(AdvertiseSettings s) { m.canAdvertise = true; }
+        @Override public void onStartSuccess(AdvertiseSettings s) { m.canAdvertise = true; m.advBusy = false; }
         @Override public void onStartFailure(int code) {
             m.h.post(() -> {
                 advertising = false;
+                m.lastError = "advertise failed " + code;
+                // 2 = too many advertisers: another app holds the phone's Bluetooth announcing (often an old copy of this app)
+                m.advBusy = code == ADVERTISE_FAILED_TOO_MANY_ADVERTISERS;
                 if (code == ADVERTISE_FAILED_FEATURE_UNSUPPORTED) m.canAdvertise = false;
                 else if (code != ADVERTISE_FAILED_ALREADY_STARTED && running) m.h.postDelayed(Ble.this::advertise, 10_000);
                 m.changed();
@@ -269,8 +274,9 @@ final class Ble {
         String peerNode;
         byte[] digest = null;
         int peerVersion = -1;
+        m.sawAny(r.getDevice().getAddress());
         if (p != null && p.length >= 12) {
-            if (!Arrays.equals(Arrays.copyOfRange(p, 0, 4), m.node.net.tag)) return; // another network
+            if (!Arrays.equals(Arrays.copyOfRange(p, 0, 4), m.node.net.tag)) { m.sawOtherNet(r.getDevice().getAddress()); return; } // another network
             peerNode = U.hex(Arrays.copyOfRange(p, 4, 8), 4);
             digest = Arrays.copyOfRange(p, 8, 12);
             if (p.length >= 14) peerVersion = (p[12] & 0xFF) << 8 | (p[13] & 0xFF);

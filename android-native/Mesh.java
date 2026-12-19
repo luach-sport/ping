@@ -294,6 +294,19 @@ final class Mesh {
         return a;
     }
 
+    /** For "מצב הרשת": every phone with פינג the scan heard (any network), and those of another network (another code). */
+    private final Map<String, Long> heard = new HashMap<>(), otherNet = new HashMap<>();
+    long scanStarted;
+    volatile boolean advBusy;
+    void sawAny(String addr) { synchronized (heard) { heard.put(addr, System.currentTimeMillis()); } }
+    void sawOtherNet(String addr) { synchronized (otherNet) { otherNet.put(addr, System.currentTimeMillis()); } }
+    private static int recent(Map<String, Long> m) {
+        long cut = System.currentTimeMillis() - 120_000;
+        int n = 0;
+        synchronized (m) { for (Long t : m.values()) if (t > cut) n++; }
+        return n;
+    }
+
     int nearCount() {
         long cut = System.currentTimeMillis() - 120_000;
         int n = 0;
@@ -311,7 +324,8 @@ final class Mesh {
         try {
             s.put("joined", node != null).put("run", wantsRunning()).put("status", status).put("near", nearCount())
                 .put("lastSync", lastSync).put("lastNew", lastNew).put("syncs", syncs).put("canAdvertise", canAdvertise)
-                .put("refused", refused).put("update", updater.state()).put("peers", peersList()).put("lastError", lastError);
+                .put("refused", refused).put("update", updater.state()).put("peers", peersList()).put("lastError", lastError)
+                .put("advBusy", advBusy).put("heard", recent(heard)).put("otherNet", recent(otherNet)).put("scanFor", scanStarted > 0 ? System.currentTimeMillis() - scanStarted : 0L);
             if (node != null) {
                 s.put("me", node.id()).put("amAdmin", node.amAdmin()).put("count", node.store.count())
                     .put("banned", node.store.isBanned(node.id()));
