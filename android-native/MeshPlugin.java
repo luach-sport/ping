@@ -210,6 +210,7 @@ public class MeshPlugin extends Plugin {
 
     @PluginMethod public void openAppSettings(PluginCall call) { screen(call, Phone.openAppSettings(getActivity())); }
 
+    @PluginMethod public void openUrl(PluginCall call) { screen(call, Phone.openUrl(getActivity(), call.getString("url", ""))); }
     @PluginMethod public void shareApp(PluginCall call) { screen(call, Phone.shareApp(getActivity())); }
 
     @PluginMethod public void checkUpdate(PluginCall call) {

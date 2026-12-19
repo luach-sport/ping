@@ -24,4 +24,9 @@
   direction: ltr; text-align: center; font-size: 1.7em; font-weight: 800; letter-spacing: 2px; padding: 14px 6px; border-radius: 12px;
   background: var(--gold-soft); color: var(--gold-text); user-select: all;
 }
-.credit { text-align: center; font-size: 0.8em; color: var(--faint); padding: 8px 0 4px; }
+.credit { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; padding: 14px 0 6px; color: var(--muted); }
+.credit img { width: 44px; height: 44px; border-radius: 12px; margin-bottom: 4px; }
+.credit .n { font-size: 0.85em; }
+.credit .by { font-size: 0.95em; color: var(--ink-2); }
+.credit .by b { color: var(--primary); }
+.credit .site { font-size: 0.78em; color: var(--faint); }

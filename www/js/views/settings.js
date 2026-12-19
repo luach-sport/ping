@@ -20,17 +20,24 @@
         row('go', 'shield', 'הגדרות הטלפון', 'בלוטות\', סוללה, הפעלה אוטומטית', { v: 'guide' }) +
         '</div>' +
         '<div class="list">' + row('go', 'down', 'עדכון האפליקציה' + (T.updLine().ready ? ' <span class="tag green">חדש</span>' : ''), T.esc(T.updLine().text), { v: 'update' }) + '</div>' +
-        '<div class="list">' + row('go', 'info', 'איך פינג עובד', 'הסבר מלא: איך הודעות עוברות, כמה זמן, פרטיות ועוד', { v: 'how' }) + '</div>' +
+        '<div class="list">' + row('go', 'info', 'איך פינג עובד', 'הסבר מלא: איך הודעות עוברות, כמה זמן, פרטיות ועוד', { v: 'how' }) +
+        row('openSite', 'globe', 'אתר ההסבר', 'כל המסכים עם צילומים, הורדה ושאלות') + '</div>' +
         '<div class="section-title">תצוגה</div><div class="list">' +
         row('theme', 'moon', 'מראה', themeName[T.prefs.theme()] || '') +
         row('bigText', 'text', 'טקסט גדול', 'נוח במסכים קטנים', { side: '<span class="switch' + (T.prefs.big() ? ' on' : '') + '"></span>' }) +
         '</div>' +
         '<div class="list">' + row('leave', 'out', 'יציאה מהרשת', 'מוחק את כל ההודעות מהטלפון הזה', null, 'danger') + '</div>' +
-        '<p class="credit">פינג · גרסה ' + T.esc(v.version || '1.0') + (v.build && v.build !== 'dev' ? ' (בנייה ' + T.esc(v.build) + ')' : '') + '<br>פותח על ידי Itzko</p>' +
+        '<div class="credit"><img src="icon.png" alt="" width="44" height="44"><span class="n">פינג · גרסה ' + T.esc(v.version || '1.0') + (v.build && v.build !== 'dev' ? ' (בנייה ' + T.esc(v.build) + ')' : '') + '</span>' +
+        '<span class="by">פותח על ידי <b>Itzko</b></span><span class="site" dir="ltr">' + T.SITE_SHORT + '</span></div>' +
         '</div>';
     }
   };
   T.A.theme = () => T.menu('מראה', ['system', 'light', 'dark'].map((t) => ({ label: themeName[t], ic: 'moon', act: () => { T.prefs.setTheme(t); T.R.render(false); } })));
+  /** Opens the site; kosher phones often have no browser, so then the address is shown to open elsewhere. */
+  T.A.openSite = () => T.N.call('openUrl', { url: T.SITE_URL }).then((r) => {
+    if (r && r.ok === false) T.alertSite();
+  }, () => T.alertSite());
+  T.alertSite = () => T.confirm({ title: 'אתר ההסבר של פינג', text: 'בטלפון הזה אין דפדפן. אפשר לפתוח את האתר בכל טלפון או מחשב עם אינטרנט: ' + T.SITE_SHORT, ok: 'הבנתי', cancel: '' });
   T.A.bigText = () => { T.prefs.setBig(!T.prefs.big()); T.R.render(false); };
   T.A.leave = () => {
     T.confirm({ title: 'לצאת מהרשת?', text: 'כל ההודעות והפוסטים יימחקו מהטלפון הזה. כדי לחזור תצטרכו שוב את קוד ההצטרפות, ותופיעו כאדם חדש.' + (T.D.isAdmin() ? ' שימו לב: אתם המנהל. בלי הטלפון הזה לא יהיה מי שימחק ויחסום.' : ''), ok: 'יציאה', danger: true })

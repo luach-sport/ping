@@ -6,3 +6,5 @@ www/cap-runtime.js
 !signing/ping.jks
 .DS_Store
 tests/shots/
+_site/
+.kit/

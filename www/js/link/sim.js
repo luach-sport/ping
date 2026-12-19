@@ -154,6 +154,7 @@
         case 'minyan': S.minyans.push({ k: me + ':m' + (S.seq++), a: me, t: Date.now(), tf: a.tf, pl: a.pl, w: a.w, need: a.need, x: a.x, joined: [] }); changed(); return state();
         case 'joinMinyan': S.minyans.forEach((m) => { if (m.k === a.k) { m.joined = m.joined.filter((u) => u !== me); if (a.on) m.joined.push(me); } }); changed(); return state();
         case 'board': S.board = { t: Date.now(), s: a.s }; changed(); return state();
+        case 'openUrl': window.open(a.url, '_blank'); return { ok: true };
         case 'checkUpdate': S.update.online = 'none'; changed(); return state();
         case 'installUpdate': return { ok: true };
         case 'openLocation': S.env.locationOn = true; return { ok: true };

@@ -5,10 +5,14 @@ on:
     branches: [main]
     paths-ignore:
       - '**.md'
+      - 'site/**'
+      - 'scripts/site/**'
+      - '.github/workflows/site.yml'
   workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: build-${{ github.ref }}
@@ -116,6 +120,13 @@ jobs:
           if [ -f release-notes.txt ]; then WHATS_NEW=$'\n\nמה חדש:\n'"$(sed 's/^/• /' release-notes.txt)"; fi
           NOTES=$'פינג – הרשת החברתית של הישיבה, בלי אינטרנט. גרסה '"${APP_VERSION}"$' (בנייה '"${GITHUB_RUN_NUMBER}"$')'"${WHATS_NEW}"$'\n\nלהתקנה: מורידים את ping.apk בטלפון ופותחים. בהתקנה הראשונה מאשרים "התקנה ממקור לא ידוע".\nבלי אינטרנט: מתוך האפליקציה, הגדרות ← הזמנת חברים ← שליחת פינג בבלוטות\'.'
           gh release create "$TAG" ping.apk --title "פינג ${APP_VERSION} (בנייה ${GITHUB_RUN_NUMBER})" --notes "$NOTES" --latest
+
+      - name: Refresh the website (new version number and what's new)
+        if: steps.key.outputs.signed == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run site.yml --ref main -R "${GITHUB_REPOSITORY}"
 
       - name: Keep the test APK
         if: steps.key.outputs.signed != 'true'

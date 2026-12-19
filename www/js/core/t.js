@@ -7,6 +7,9 @@
   T.$ = (sel, root) => (root || document).querySelector(sel);
   T.$$ = (sel, root) => Array.prototype.slice.call((root || document).querySelectorAll(sel));
   T.copy = (o) => JSON.parse(JSON.stringify(o));
+  /** The explanation site (all the screens, download, questions). */
+  T.SITE_URL = 'https://luach-sport.github.io/ping/';
+  T.SITE_SHORT = 'luach-sport.github.io/ping';
 
   // ---------- time, in Hebrew ----------
   const pad = (n) => (n < 10 ? '0' : '') + n;

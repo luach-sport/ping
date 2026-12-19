@@ -15,6 +15,7 @@
       } else {
         html += '<div class="card"><h2>2. קוד ההצטרפות</h2><p class="small muted">את הקוד החבר מקבל ממנהל הרשת. רק למנהל יש אותו.</p></div>';
       }
+      html += '<p class="hint" style="text-align:center">יש לחבר אינטרנט? אפשר להוריד גם מהאתר:<br><b dir="ltr">' + T.SITE_SHORT + '</b></p>';
       return html + '</div>';
     }
   };

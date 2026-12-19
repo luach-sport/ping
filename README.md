@@ -9,4 +9,6 @@
 
 הורדה: https://github.com/luach-sport/ping/releases/latest/download/ping.apk
 
+אתר ההסבר (כל המסכים, הורדה ושאלות): https://luach-sport.github.io/ping/
+
 פותח על ידי Itzko.

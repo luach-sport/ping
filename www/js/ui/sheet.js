@@ -32,7 +32,7 @@
     const finish = (v) => { if (done) return; done = true; T.closeSheet(); resolve(v); };
     T.sheet('<h2>' + T.esc(o.title) + '</h2>' + (o.text ? '<p>' + T.esc(o.text) + '</p>' : '') +
       '<div class="row-btns"><button class="btn ' + (o.danger ? 'danger' : '') + '" data-act="sheetYes">' + T.esc(o.ok || 'אישור') + '</button>' +
-      '<button class="btn plain" data-act="sheetNo">ביטול</button></div>', () => finish(false));
+      (o.cancel === '' ? '' : '<button class="btn plain" data-act="sheetNo">' + T.esc(o.cancel || 'ביטול') + '</button>') + '</div>', () => finish(false));
     T.A.sheetYes = () => finish(true);
     T.A.sheetNo = () => finish(false);
   });

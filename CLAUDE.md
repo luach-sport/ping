@@ -29,4 +29,5 @@
 - גרסה: `APP_VERSION` ב-`.github/workflows/build.yml`. מה חדש: `release-notes.txt`.
 - חתימה: `signing/ping.jks` נוצר בבנייה הראשונה (אם חסר) ונשמר במאגר; הסיסמה רק ב-GitHub Secrets בשם `PING_KEY` (לפחות 30 תווים אקראיים, כי הקובץ ציבורי). פינג (`com.luachsport.ping`) היא אפליקציה חדשה מבחינת אנדרואיד: מי שהתקין את הגרסה הקודמת (שם ישן) מסיר ומתקין פעם אחת.
 - קרדיט: "פותח על ידי Itzko" בתחתית ההגדרות. לא מורידים.
-- להמשך: Wi-Fi Direct לתמונות מהירות, אתר הסבר ורישום באתר איצקו (לשאול קודם), טופס הצעות (צריך אינטרנט).
+- **אתר ההסבר:** https://luach-sport.github.io/ping/ (`T.SITE_URL`; בהגדרות "אתר ההסבר", ובטלפון בלי דפדפן מוצגת הכתובת). נבנה בערכה של איצקו (`luach-sport/itzko`, `kit/`): `site/site.json`, החלקים ב-`site/parts/`, הצבעים ב-`site/css/brand.css`, הצילומים לפי `scripts/site/scenes.mjs` (מתוך `sim.js`, עם שמות לדוגמה בלבד). `.github/workflows/site.yml` בונה ומפרסם ל-`gh-pages`; `build.yml` מפעיל אותו אחרי כל גרסה. בדיקה במחשב: `CHROME=/usr/bin/google-chrome node <itzko>/kit/lib/build.mjs`. פינג רשומה גם ב-`apps.json` של האתר הראשי.
+- להמשך: Wi-Fi Direct לתמונות מהירות, טופס הצעות (צריך אינטרנט).
