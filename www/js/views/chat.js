@@ -3,6 +3,7 @@
   'use strict';
   const T = window.T;
   let items = [], sig = '', pic = null, quote = null, editing = null, tagged = [];
+  let fresh = 0, lineAt = ''; // messages since the last visit, and the first of them (the "new messages" line is above it)
 
   T.chatSub = (id) => {
     if (id === 'main') return T.plural((T.D.people() || []).length, 'משתתף אחד', 'משתתפים') + ' · כל הישיבה';
@@ -57,6 +58,7 @@
     items.forEach((m) => {
       const d = T.dayName(m.t);
       if (d !== day) { html += '<div class="day-chip">' + T.esc(d) + '</div>'; day = d; prev = null; }
+      if (m.k === lineAt) { html += '<div class="new-line"><span>' + (fresh === 1 ? 'הודעה חדשה' : fresh + ' הודעות חדשות') + '</span></div>'; prev = null; }
       const first = !prev || prev.a !== m.a;
       const who = isGroup && !m.mine && first ? '<span class="who" style="color:' + T.color(m.a) + '"><bdi>' + T.esc(T.D.name(m.a)) + '</bdi></span>' : '';
       const meta = '<span class="meta">' + (m.ed && !m.del ? 'נערכה · ' : '') + T.clock(m.t) + (m.mine && !isGroup && !m.del ? ' ' + T.ticks(m) : '') + '</span>';
@@ -68,17 +70,25 @@
     return html;
   };
 
-  const load = (id, toBottom) => T.N.call('chat', { chat: id, max: 400 }).then((r) => {
+  /** The chat was just opened: where the messages since the last visit begin. */
+  const findLine = () => {
+    const l = items.filter((m) => !m.mine && !m.del);
+    const from = l.length - Math.min(fresh, l.length);
+    if (fresh) { lineAt = l.length ? l[from].k : ''; fresh = l.length - from; }
+    T.chatScroll.old(l.slice(0, from).map((m) => m.k));
+  };
+
+  const load = (id, toBottom, opened) => T.N.call('chat', { chat: id, max: 400 }).then((r) => {
+    if (T.R.cur().p.id !== id) return;
     items = (r && r.items) || [];
     const s = JSON.stringify(items.map((m) => [m.k, m.got, m.read, m.del, m.x, m.rx]));
     const box = T.$('#msgs');
     if (!box) return;
     if (s !== sig || toBottom) {
-      const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
       sig = s;
-      box.innerHTML = bubbles(id);
+      if (opened) findLine();
+      T.chatScroll.draw(bubbles(id), toBottom);
       T.loadImages(box);
-      if (toBottom || atEnd) box.scrollTop = box.scrollHeight;
     }
     const lastIn = items.filter((m) => !m.mine).pop();
     const row = T.D.chatRow(id);
@@ -88,6 +98,10 @@
   const replyBox = () => {
     const box = T.$('#reply');
     if (!box) return;
+    replyHtml(box);
+    T.chatScroll.settle();
+  };
+  const replyHtml = (box) => {
     if (!quote && !pic && !editing) { box.innerHTML = ''; return; }
     if (editing) { box.innerHTML = '<div class="reply-box"><div class="q"><b>' + T.ic('pencil') + ' עריכת הודעה</b><span dir="auto">' + T.esc(editing.x) + '</span></div><button class="x" data-act="chatClear" aria-label="ביטול">' + T.ic('x') + '</button></div>'; return; }
     box.innerHTML = '<div class="reply-box">' + (quote ? '<div class="q"><b>' + T.esc(T.D.name(quote.a)) + '</b><span dir="auto">' + T.esc(quote.x || (quote.img ? '📷 תמונה' : '')) + '</span></div>' : '<div class="q"><b>תמונה מצורפת</b><span>אפשר להוסיף טקסט ולשלוח</span></div>') +
@@ -100,7 +114,7 @@
     header: (p) => '<button class="chat-top" data-act="chatInfo">' + T.chatPic(p.id, 's') + '<span class="t"><b><bdi>' + T.esc(T.D.chatTitle(p.id)) + '</bdi></b><span>' + T.esc(T.chatSub(p.id)) + '</span></span></button>',
     render: (p) => {
       sig = ''; pic = null; quote = null;
-      return '<div class="chat-wrap"><div class="msgs" id="msgs"></div><div id="mention"></div><div id="reply"></div>' +
+      return '<div class="chat-wrap"><div class="msgs-wrap"><div class="msgs" id="msgs"></div>' + T.chatScroll.html + '</div><div id="mention"></div><div id="reply"></div>' +
         (canWrite(p.id) ? '<div id="emoji-panel" hidden></div><div class="bar"><div class="field-pill"><button class="ib" data-act="chatEmoji" aria-label="אימוג\'י">' + T.ic('smile') + '</button>' +
           '<textarea id="chat-text" rows="1" maxlength="2000" placeholder="הודעה"></textarea>' +
           '<button class="ib" data-act="chatPic" aria-label="תמונה">' + T.ic('camera') + '</button></div>' +
@@ -109,10 +123,14 @@
     },
     mount: (root, p) => {
       editing = null; tagged = [];
-      load(p.id, true);
+      const row = T.D.chatRow(p.id);
+      fresh = (row && row.unread) || 0; lineAt = '';
+      T.chatScroll.open(root, fresh > 0);
+      load(p.id, false, true);
       const ta = T.$('#chat-text', root);
       if (ta) ta.addEventListener('input', () => {
         ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px';
+        T.chatScroll.settle();
         mentionCheck(p.id, ta);
       });
       swipe(T.$('#msgs', root));
@@ -208,9 +226,10 @@
   T.A.chatEmoji = () => {
     const panel = T.$('#emoji-panel');
     if (!panel) return;
-    if (!panel.hidden) { panel.hidden = true; return; }
+    if (!panel.hidden) { panel.hidden = true; T.chatScroll.settle(); return; }
     panel.innerHTML = T.emojiGrid('chatEm');
     panel.hidden = false;
+    T.chatScroll.settle();
     const first = T.$('.em', panel);
     if (first && document.documentElement.classList.contains('kbd')) first.focus();
   };
@@ -266,6 +285,7 @@
       ta.value = ''; ta.style.height = 'auto';
       pic = null; quote = null; editing = null; tagged = []; replyBox(); mentionBox(null);
       const ep = T.$('#emoji-panel'); if (ep) ep.hidden = true;
+      fresh = 0; lineAt = '';
       load(id, true);
       T.D.loadView();
     }, (e) => { el.disabled = false; T.toast('לא נשלח: ' + (e && e.message ? e.message : e)); });

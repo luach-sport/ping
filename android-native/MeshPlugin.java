@@ -226,6 +226,13 @@ public class MeshPlugin extends Plugin {
 
     @PluginMethod public void installUpdate(PluginCall call) { screen(call, mesh.updater.install(getActivity())); }
 
+    /** The user saw that the phone had closed the app in the background. */
+    @PluginMethod public void closedSeen(PluginCall call) {
+        Alive.seen(getContext());
+        mesh.changed();
+        call.resolve(js(mesh.state()));
+    }
+
     @PluginMethod public void restart(PluginCall call) {
         MeshService.stop(getContext());
         mesh.h.postDelayed(this::ensureRunning, 800);

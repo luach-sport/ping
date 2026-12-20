@@ -10,6 +10,7 @@
   const admin = q.indexOf('admin') >= 0 ? me : rav;
   const S = {
     joined: q.indexOf('fresh') < 0, run: true, status: 'on', near: 3, lastSync: now - 95e3, seq: 1,
+    closed: q.indexOf('closed') >= 0 ? { from: now - 14 * 3600e3, to: now - 8 * 3600e3 } : null,
     people: [], msgs: [], groups: [], statuses: [], images: {}, readAt: {},
     update: q.indexOf('upd') >= 0 ? { installed: 4, ready: 5, online: '', progress: 0 } : { installed: 5, ready: 0, online: '', progress: 0, size: 3208148, getting: q.indexOf('getting') >= 0 ? { v: 6, pct: 45, have: 1443666, size: 3208148 } : null,
       sent: q.indexOf('sending') >= 0 ? { u: id('a1'), v: 5, pct: 62, t: now - 20e3 } : null },
@@ -64,7 +65,7 @@
   ];
   const chatOf = (m) => (m.chat === me ? m.a : m.chat);
   const state = () => {
-    const s = { joined: S.joined, run: S.run, status: S.status, near: S.near, lastSync: S.lastSync, lastNew: now, syncs: 12, canAdvertise: true, refused: '', update: S.update, lastError: '',
+    const s = { joined: S.joined, run: S.run, status: S.status, near: S.near, lastSync: S.lastSync, lastNew: now, syncs: 12, canAdvertise: true, refused: '', closed: S.closed, update: S.update, lastError: '',
       peers: [{ node: 'a1b2c3d4', u: moshe, seen: now - 20e3, ok: now - 25e3, err: '', rssi: -58 }, { node: 'b2c3d4e5', u: shimon, seen: now - 60e3, ok: now - 400e3, err: 'disconnected 8', rssi: -84 }, { node: '?11:22:33:44:55:66', u: '', seen: now - 900e3, ok: 0, err: 'slow connect', rssi: -90 }] };
     if (S.joined) { s.me = me; s.amAdmin = me === admin; s.count = S.msgs.length; s.banned = false; if (me === admin) s.code = '4831-2207-9154'; }
     return s;
@@ -166,6 +167,7 @@
         }); changed(); return state();
         case 'openNotifSettings': return { ok: true };
         case 'testNotif': return {};
+        case 'closedSeen': S.closed = null; return state();
         case 'openUrl': window.open(a.url, '_blank'); return { ok: true };
         case 'checkUpdate': S.update.online = 'none'; changed(); return state();
         case 'installUpdate': return { ok: true };

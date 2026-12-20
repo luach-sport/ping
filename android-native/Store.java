@@ -45,6 +45,8 @@ final class Store {
     private Env.Pics pics;
     private int rev;
     private boolean dirty;
+    private byte[] digest;
+    private int digestRev;
 
     Store(Net net) { this.net = net; }
 
@@ -291,13 +293,15 @@ final class Store {
 
     /** 4 bytes that change whenever anything is added: equal digests = nothing to swap (no need to connect). */
     synchronized byte[] digest() {
+        if (digest != null && digestRev == rev) return digest; // asked for every phone the search hears
         List<String> parts = new ArrayList<>();
         for (Chain c : chains.values()) if (!isBanned(c.id)) parts.add(c.id + ":" + c.max);
         Collections.sort(parts);
         StringBuilder s = new StringBuilder();
         for (String p : parts) s.append(p).append(';');
         byte[] h = U.sha(U.utf(s.toString()));
-        return new byte[] { h[0], h[1], h[2], h[3] };
+        digestRev = rev;
+        return digest = new byte[] { h[0], h[1], h[2], h[3] };
     }
 
     // ---------- the phone's file ----------

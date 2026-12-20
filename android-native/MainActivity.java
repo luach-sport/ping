@@ -31,6 +31,7 @@ public class MainActivity extends BridgeActivity {
     public void onStart() {
         super.onStart();
         visible = true;
+        Mesh.get(this).wake(); // the search stops resting at once
     }
 
     @Override

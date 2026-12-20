@@ -128,7 +128,8 @@ public class PingTests {
         check(avi.node.chat(ben.node.id(), 100).getJSONObject(0).getBoolean("got"), "אבי רואה ✓✓ (נמסר)");
         check(!avi.node.chat(ben.node.id(), 100).getJSONObject(0).getBoolean("read"), "עוד לא כחול (בן לא פתח)");
         check(chatRow(ben, avi.node.id()).getInt("unread") == 1, "אצל בן: הודעה אחת שלא נקראה");
-        ben.node.read(avi.node.id(), System.currentTimeMillis());
+        ben.node.markRead(avi.node.id(), System.currentTimeMillis());
+        ben.node.readReceipts();
         check(chatRow(ben, avi.node.id()).getInt("unread") == 0, "אחרי שפתח: אין הודעות שלא נקראו");
         meet(ben, avi, 100);
         check(avi.node.chat(ben.node.id(), 100).getJSONObject(0).getBoolean("read"), "אבי רואה ✓✓ כחול (נקרא)");
@@ -346,6 +347,7 @@ public class PingTests {
         check(photo.equals(avi.node.image(myPh(avi))), "שינוי שם שומר את התמונה");
 
         Keeping.run(code, adminK);
+        Meetings.run(code);
 
         // ---------- a new version of the app passing from phone to phone ----------
         java.io.File tmp = java.nio.file.Files.createTempDirectory("ping-upd").toFile();

@@ -14,6 +14,9 @@ import android.os.IBinder;
  */
 public class MeshService extends Service {
     private static volatile MeshService me;
+    private volatile String shown = "";
+
+    static boolean running() { return me != null; }
 
     static void start(Context c) {
         Intent i = new Intent(c, MeshService.class);
@@ -30,6 +33,9 @@ public class MeshService extends Service {
         MeshService s = me;
         if (s == null) return;
         try {
+            String[] w = s.words();
+            String now = w[0] + "|" + w[1];
+            if (now.equals(s.shown)) return; // it already says that
             ((android.app.NotificationManager) c.getSystemService(NOTIFICATION_SERVICE)).notify(Alerts.ID_RUN, s.build());
         } catch (Exception ignored) { }
     }
@@ -55,8 +61,8 @@ public class MeshService extends Service {
         return START_STICKY;
     }
 
-    @SuppressWarnings("deprecation")
-    private Notification build() {
+    /** What the notification says now: title, text. */
+    private String[] words() {
         Mesh m = Mesh.get(this);
         int near = m.nearCount();
         String title, text;
@@ -66,9 +72,16 @@ public class MeshService extends Service {
             case "nobt": title = "אין בלוטות' בטלפון הזה"; text = ""; break;
             default:
                 title = "פינג פעיל";
-                text = near == 0 ? "מחפשת טלפונים בסביבה" : near == 1 ? "טלפון אחד בסביבה" : near + " טלפונים בסביבה";
+                text = near == 0 ? "מחפש טלפונים בסביבה" : near == 1 ? "טלפון אחד בסביבה" : near + " טלפונים בסביבה";
         }
-        return Alerts.builder(this, Alerts.CH_RUN).setContentTitle(title).setContentText(text).setOngoing(true)
+        return new String[] { title, text };
+    }
+
+    @SuppressWarnings("deprecation")
+    private Notification build() {
+        String[] w = words();
+        shown = w[0] + "|" + w[1];
+        return Alerts.builder(this, Alerts.CH_RUN).setContentTitle(w[0]).setContentText(w[1]).setOngoing(true)
             .setOnlyAlertOnce(true).setShowWhen(false).build();
     }
 

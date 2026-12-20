@@ -54,7 +54,13 @@ final class Updater {
                 Alerts.updateProgress(ctx, v, pct);
                 m.changed();
             }
-            @Override public void sending(String toUser, int v, long upTo, long size) { m.changed(); }
+            private int lastSent = -1;
+            @Override public void sending(String toUser, int v, long upTo, long size) {
+                int pct = (int) (100 * upTo / Math.max(1, size));
+                if (pct == lastSent) return;
+                lastSent = pct;
+                m.changed();
+            }
         });
     }
 

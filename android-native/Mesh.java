@@ -106,6 +106,7 @@ final class Mesh {
         });
         h.removeCallbacks(tidy);
         h.postDelayed(tidy, 20_000);
+        receiptsSoon(15_000); // any that were still waiting when the app was closed
     }
 
     private Store newStore(Net net) {
@@ -202,6 +203,8 @@ final class Mesh {
     synchronized void leave() {
         stopBle();
         h.removeCallbacks(tidy);
+        Alive.stopped(ctx);
+        Alive.seen(ctx);
         node = null;
         try { if (log != null) log.close(); } catch (Exception ignored) { }
         log = null;
@@ -219,7 +222,8 @@ final class Mesh {
     /** The user saw a chat up to this time (kept for the unread counts, and "read" receipts for private chats). */
     void read(String chat, long upTo) throws Exception {
         if (node == null) return;
-        node.read(chat, upTo);
+        node.markRead(chat, upTo);
+        if (!Node.MAIN.equals(chat) && !chat.startsWith("g:")) receiptsSoon(Pace.readWait(crowded()));
         Alerts.clearChat(ctx, chat);
         JSONObject r = new JSONObject();
         for (Map.Entry<String, Long> e : node.readAt.entrySet()) r.put(e.getKey(), e.getValue());
@@ -227,7 +231,39 @@ final class Mesh {
         changed();
     }
 
-    void setRunning(boolean on) { prefs.edit().putBoolean("run", on).apply(); }
+    void setRunning(boolean on) {
+        prefs.edit().putBoolean("run", on).apply();
+        if (!on) Alive.stopped(ctx);
+    }
+
+    // ---------- receipts ----------
+    private boolean crowded() { Ble b = ble; return b != null && b.crowded; }
+
+    private long receiptsAt = 0;
+
+    /** ✓✓ go out together (delivered and read), not one by one: each makes all the phones around meet again. */
+    private void receiptsSoon(long wait) {
+        h.post(() -> {
+            long at = android.os.SystemClock.uptimeMillis() + wait;
+            if (receiptsAt != 0 && receiptsAt <= at) return; // already on its way
+            h.removeCallbacks(receipts);
+            receiptsAt = at;
+            h.postAtTime(receipts, at);
+        });
+    }
+
+    private final Runnable receipts = new Runnable() {
+        @Override public void run() {
+            receiptsAt = 0;
+            Node n = node;
+            if (n == null) return;
+            try {
+                boolean sent = n.receipts() != null;
+                sent |= n.readReceipts() != null;
+                if (sent) changed();
+            } catch (Exception e) { android.util.Log.w("Ping", "receipts", e); }
+        }
+    };
 
     // ---------- Bluetooth ----------
     void startBle() {
@@ -242,12 +278,15 @@ final class Mesh {
         h.post(() -> { if (ble != null) ble.stop(); status = "off"; changed(); });
     }
 
+    /** Somebody looks at the app, or it is time to search again. */
+    void wake() { h.post(() -> { if (ble != null) ble.wake(); }); }
+
     /** New envelopes from another phone: confirm private messages that reached me, and alert. */
     void arrived(List<Env> fresh, String fromUser) {
         lastNew = System.currentTimeMillis();
         boolean dmToMe = false;
         for (Env e : fresh) if ("dm".equals(e.y) && node != null && node.id().equals(e.o)) dmToMe = true;
-        if (dmToMe) { try { node.receipts(); } catch (Exception ignored) { } }
+        if (dmToMe) receiptsSoon(Pace.deliveredWait(crowded()));
         Alerts.arrived(ctx, this, fresh);
         changed();
     }
@@ -341,6 +380,7 @@ final class Mesh {
                 .put("lastSync", lastSync).put("lastNew", lastNew).put("syncs", syncs).put("canAdvertise", canAdvertise)
                 .put("refused", refused).put("update", updater.state()).put("peers", peersList()).put("lastError", lastError)
                 .put("advBusy", advBusy).put("heard", recent(heard)).put("otherNet", recent(otherNet)).put("otherIds", otherIds()).put("scanFor", scanStarted > 0 ? System.currentTimeMillis() - scanStarted : 0L);
+            s.put("closed", Alive.report(ctx));
             if (node != null) {
                 s.put("me", node.id()).put("netId", netId(node.net.tag)).put("amAdmin", node.amAdmin()).put("count", node.store.count())
                     .put("banned", node.store.isBanned(node.id()));
@@ -357,7 +397,7 @@ final class Mesh {
         h.postDelayed(() -> {
             pendingEmit = false;
             Listener l = listener;
-            if (l != null) l.changed(state());
+            if (l != null && MainActivity.visible) l.changed(state()); // a hidden screen asks for everything when it is back
             MeshService.refresh(ctx);
             if (ble != null) ble.digestMaybeChanged();
         }, 300);

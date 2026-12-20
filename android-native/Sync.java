@@ -21,6 +21,8 @@ import org.json.JSONObject;
 final class Sync {
     interface Out {
         void send(byte[] message);
+        /** arrived: when it reached the other phone (over Bluetooth that is later than handing it over). */
+        default void send(byte[] message, Runnable arrived) { send(message); arrived.run(); }
         void finished(boolean ok, String why);
     }
 
@@ -34,7 +36,7 @@ final class Sync {
         byte[] read(long off, int len);
         JSONObject getting();
         void got(int v, String h, long size, long off, byte[] data);
-        /** This meeting sends `toUser` the new version up to byte `upTo` of `size`. */
+        /** `toUser` really has the new version up to byte `upTo` of `size` (he said so, or the piece arrived). */
         void sending(String toUser, int v, long upTo, long size);
     }
 
@@ -178,16 +180,18 @@ final class Sync {
         if (h == null || h.isEmpty() || size <= 0) return;
         JSONObject g = peerU.optJSONObject("g");
         long off = g != null && g.optInt("v") == mine && h.equals(g.optString("h")) ? g.optLong("o") : 0;
+        updates.sending(peerUser, mine, off, size);
         int budget = UPDATE_PER_MEETING;
         while (off < size && budget > 0) {
             byte[] d = updates.read(off, UPDATE_PIECE);
             if (d == null || d.length == 0) break;
-            sealed(new JSONObject().put("t", "up").put("v", mine).put("h", h).put("s", size).put("o", off).put("d", U.b64(d)));
+            JSONObject piece = new JSONObject().put("t", "up").put("v", mine).put("h", h).put("s", size).put("o", off).put("d", U.b64(d));
             off += d.length;
+            final long upTo = off;
+            out.send(frame(SEALED, U.seal(sessionKey, U.utf(piece.toString()))), () -> updates.sending(peerUser, mine, upTo, size));
             budget -= d.length;
             updateSent += d.length;
         }
-        if (updateSent > 0) updates.sending(peerUser, mine, off, size);
     }
 
     private void sendMissing(JSONObject peerVec, JSONObject peerU) throws Exception {

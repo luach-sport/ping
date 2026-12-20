@@ -10,6 +10,7 @@
       let html = '<div class="page">' +
         '<div class="status ' + l.cls + '" style="cursor:default"><span class="dot"></span><span class="txt">' + T.esc(l.text) + '</span></div>';
       if (fix) html += '<button class="btn" data-act="netFix">' + T.ic('gear') + 'תיקון</button>';
+      html += closed(s.closed);
       html += '<div class="list">' +
         '<button class="row" data-act="netRun" data-k="run"><span class="ic-box">' + T.ic('power') + '</span><span class="grow"><span class="t1">הרשת פעילה בטלפון הזה</span>' +
         '<span class="t2">מקבל ומעביר הודעות גם כשהאפליקציה סגורה</span></span><span class="switch' + (s.run ? ' on' : '') + '"></span></button>' +
@@ -36,6 +37,18 @@
       return html;
     }
   };
+  /** The phone closed פינג in the background a while ago: say when and for how long, with the way to the settings. */
+  const closed = (c) => {
+    if (!c) return '';
+    const h = Math.round((c.to - c.from) / 3600000);
+    const long = h < 1 ? 'כמעט שעה' : h === 1 ? 'שעה' : h === 2 ? 'שעתיים' : h < 24 ? h + ' שעות' : 'יותר מיממה';
+    return '<div class="banner warn">נראה שהטלפון סגר את פינג ברקע: ' + T.esc(T.dayName(c.from)) + ' ב-' + T.clock(c.from) + ', למשך ' + long + '. בזמן הזה לא עברו הודעות.' +
+      '<div class="row-btns" style="margin-top:8px"><button class="btn small" data-act="netClosedFix">' + T.ic('gear') + 'תיקון ההגדרה</button>' +
+      '<button class="btn small plain" data-act="netClosedOk">הבנתי</button></div></div>';
+  };
+  T.A.netClosedOk = () => T.N.call('closedSeen').then((s) => { T.D.state = s; T.R.refresh(); });
+  T.A.netClosedFix = () => T.N.call('closedSeen').then((s) => { T.D.state = s; T.R.go('guide'); });
+
   /** What the Bluetooth search actually hears, in plain words: tells "another code" apart from "nothing at all". */
   const diagnose = (s) => {
     if (s.status !== 'on') return '';

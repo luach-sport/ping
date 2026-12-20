@@ -305,14 +305,21 @@ final class Node {
         return todo.isEmpty() ? null : write("rc", "", net.key, new JSONObject().put("r", last(todo, 200)));
     }
 
-    /** The user opened a chat: remember it, and tell the other person his messages were read (blue ✓✓). */
-    synchronized Env read(String chat, long upTo) throws Exception {
+    /** The user opened a chat and saw it up to this time. */
+    synchronized void markRead(String chat, long upTo) {
         Long had = readAt.get(chat);
         if (had == null || upTo > had) readAt.put(chat, upTo);
-        if (MAIN.equals(chat) || chat.startsWith("g:")) return null;
+    }
+
+    /** One "rd" that tells the others which of their private messages I read (blue ✓✓). Null when nothing is new. */
+    synchronized Env readReceipts() throws Exception {
         Set<String> done = myReceipts("rd");
         List<String> todo = new ArrayList<>();
-        for (Env e : store.all()) if ("dm".equals(e.y) && keys.id.equals(e.o) && chat.equals(e.a) && !done.contains(e.key())) todo.add(e.key());
+        for (Env e : store.all()) {
+            if (!"dm".equals(e.y) || !keys.id.equals(e.o) || done.contains(e.key())) continue;
+            Long seen = readAt.get(e.a);
+            if (seen != null && e.t <= seen) todo.add(e.key());
+        }
         return todo.isEmpty() ? null : write("rd", "", net.key, new JSONObject().put("r", last(todo, 200)));
     }
 
