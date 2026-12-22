@@ -101,7 +101,6 @@ final class Phone {
         return openAppSettings(a);
     }
 
-    /** Sends the app itself (its APK) with Android's share menu, e.g. by Bluetooth to a friend's phone. */
     /** Opens a web page (the explanation site). False when the phone has no browser (many kosher phones). */
     /** This app's notification settings (on Xiaomi: "floating notifications" and the lock screen are switched on there). */
     static boolean openNotifSettings(Activity a) {
@@ -114,12 +113,16 @@ final class Phone {
         return open(a, new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
     }
 
-    static boolean shareApp(Activity a) {
+    /** apk: the newest version this phone has; name: its version ("1.5"), so the file is called ping-1.5.apk. */
+    static boolean shareApp(Activity a, File apk, String version) {
         try {
-            File src = new File(a.getApplicationInfo().sourceDir);
+            File src = apk != null && apk.exists() ? apk : new File(a.getApplicationInfo().sourceDir);
             File dir = new File(a.getCacheDir(), "share");
             dir.mkdirs();
-            File dst = new File(dir, "ping.apk");
+            File[] old = dir.listFiles();
+            if (old != null) for (File f : old) if (f.getName().startsWith("ping") && f.getName().endsWith(".apk") && !f.getName().equals("ping-update.apk")) f.delete();
+            String v = version == null ? "" : version.replaceAll("[^0-9.]", "");
+            File dst = new File(dir, v.isEmpty() ? "ping.apk" : "ping-" + v + ".apk");
             try (InputStream in = new FileInputStream(src); OutputStream out = new FileOutputStream(dst)) {
                 byte[] b = new byte[64 * 1024];
                 int r;
@@ -128,7 +131,7 @@ final class Phone {
             Uri u = FileProvider.getUriForFile(a, a.getPackageName() + ".fileprovider", dst);
             Intent send = new Intent(Intent.ACTION_SEND).setType("application/vnd.android.package-archive")
                 .putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            a.startActivity(Intent.createChooser(send, "שליחת פינג לחבר"));
+            a.startActivity(Intent.createChooser(send, v.isEmpty() ? "שליחת פינג לחבר" : "שליחת פינג " + v + " לחבר"));
             return true;
         } catch (Exception e) { android.util.Log.w("Ping", "share", e); return false; }
     }

@@ -65,7 +65,7 @@
   ];
   const chatOf = (m) => (m.chat === me ? m.a : m.chat);
   const state = () => {
-    const s = { joined: S.joined, run: S.run, status: S.status, near: S.near, lastSync: S.lastSync, lastNew: now, syncs: 12, canAdvertise: true, refused: '', closed: S.closed, update: S.update, lastError: '',
+    const s = { joined: S.joined, run: S.run, status: S.status, near: S.near, lastSync: S.lastSync, lastNew: now, syncs: S.syncs == null ? 12 : S.restoring ? S.syncs || 0 : 12, canAdvertise: true, refused: '', closed: S.closed, restoring: !!S.restoring, update: Object.assign({ shareName: '1.6' }, S.update), lastError: '',
       peers: [{ node: 'a1b2c3d4', u: moshe, seen: now - 20e3, ok: now - 25e3, err: '', rssi: -58 }, { node: 'b2c3d4e5', u: shimon, seen: now - 60e3, ok: now - 400e3, err: 'disconnected 8', rssi: -84 }, { node: '?11:22:33:44:55:66', u: '', seen: now - 900e3, ok: 0, err: 'slow connect', rssi: -90 }] };
     if (S.joined) { s.me = me; s.amAdmin = me === admin; s.count = S.msgs.length; s.banned = false; if (me === admin) s.code = '4831-2207-9154'; }
     return s;
@@ -109,7 +109,7 @@
           [moshe, avi, david, shimon, rav].forEach((p) => { if (S.msgs.some((x) => chatOf(x) === p)) chats.push(row(p)); });
           const sts = {};
           S.statuses.forEach((s) => { (sts[s.a] = sts[s.a] || []).push(Object.assign({ k: s.k, t: s.t, x: s.x, img: s.img, bg: s.bg }, s.a === me ? { views: s.views || [] } : {})); });
-          return { me, admin, amAdmin: me === admin, banned: false, netName: 'ישיבת אור התורה', people: T.copy(S.people), chats,
+          return { me, admin, amAdmin: me === admin, banned: false, backupAt: S.backupAt || 0, netName: 'ישיבת אור התורה', people: T.copy(S.people), chats,
             extra: { board: S.board, minyans: S.minyans.map((m) => Object.assign({}, m, { in: m.joined.indexOf(me) >= 0, left: Math.max(0, m.need - m.joined.length), mine: m.a === me })) },
             groups: T.copy(S.groups.filter((g) => g.m.indexOf(me) >= 0)), statuses: Object.keys(sts).map((k) => ({ a: k, items: sts[k] })), count: S.msgs.length };
         }
@@ -168,6 +168,13 @@
         case 'openNotifSettings': return { ok: true };
         case 'testNotif': return {};
         case 'closedSeen': S.closed = null; return state();
+        case 'backup': if (String(a.password || '').length < 6) throw new Error('short'); S.backupAt = Date.now(); return { t: S.backupAt };
+        case 'restore':
+          if (String(a.code || '').replace(/\D/g, '').length !== 12) throw new Error('code');
+          S.joined = true; S.restoring = true; changed();
+          setTimeout(() => { S.syncs = 2; changed(); }, 1500);
+          setTimeout(() => { S.restoring = false; changed(); }, 4000);
+          return state();
         case 'openUrl': window.open(a.url, '_blank'); return { ok: true };
         case 'checkUpdate': S.update.online = 'none'; changed(); return state();
         case 'installUpdate': return { ok: true };

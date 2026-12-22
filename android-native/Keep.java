@@ -22,7 +22,7 @@ final class Keep {
     /** How long an envelope lives; 0 = for good. */
     static long life(Env e) {
         switch (e.y) {
-            case "gen": case "prof": case "ban": case "unban": case "grp": case "gl": return 0;
+            case "gen": case "prof": case "ban": case "unban": case "grp": case "gl": case "bk": return 0;
             case "st": return STATUS;
             case "mny": case "mnj": return MINYAN;
             case "brd": return BOARD;

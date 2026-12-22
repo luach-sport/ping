@@ -90,6 +90,8 @@ final class Mesh {
                     }
                 }
                 attach(new Node(keys, net, st));
+                restoring = Backup.Lock.saved(prefs.getString("restore", null));
+                if (restoring != null) node.waiting = true;
             }
         } catch (Exception e) { android.util.Log.w("Ping", "load", e); }
     }
@@ -188,6 +190,58 @@ final class Mesh {
 
     private void saveNet(Net net) throws Exception { writeJson("net.json", new JSONObject().put("code", net.code).put("key", U.b64(net.key))); }
 
+    // ---------- account backup ----------
+    /** While set: this phone joined to get its old account back, and looks for its backup in what it receives. */
+    private volatile Backup.Lock restoring;
+
+    boolean restoring() { return restoring != null; }
+
+    /** Saves a backup of this account (locked with the password) that passes to the whole network. */
+    synchronized long backup(String password) throws Exception {
+        if (node == null || restoring != null) throw new IllegalStateException("not joined");
+        if (Backup.clean(password).length() < Backup.MIN_LENGTH) throw new IllegalArgumentException("short");
+        Env e = node.backup(Backup.lock(password, node.net));
+        changed();
+        return e.t;
+    }
+
+    /** Joins the network with a stand-in identity, and waits to meet a phone that holds this password's backup. */
+    synchronized void restore(String rawCode, String password) throws Exception {
+        if (node != null) throw new IllegalStateException("already in a network");
+        Net net = Net.of(rawCode);
+        if (net == null) throw new IllegalArgumentException("code");
+        if (Backup.clean(password).length() < Backup.MIN_LENGTH) throw new IllegalArgumentException("short");
+        Backup.Lock l = Backup.lock(password, net);
+        Keys k = identity();
+        saveNet(net);
+        prefs.edit().putString("restore", l.save()).apply();
+        attach(new Node(k, net, newStore(net)));
+        node.waiting = true;
+        restoring = l;
+        changed();
+    }
+
+    /** Is the backup here yet? Then this phone becomes the old account again. */
+    private synchronized void tryRestore() {
+        Backup.Lock l = restoring;
+        Node n = node;
+        if (l == null || n == null) return;
+        Keys k = Backup.find(n.store, l);
+        if (k == null) return;
+        try {
+            writeJson("identity.json", new JSONObject().put("priv", k.privB64()).put("pub", k.pubB64()));
+            keys = k;
+            Backup.goOn(n.store, k);
+            Node again = new Node(k, n.net, n.store);
+            restoring = null;
+            prefs.edit().remove("restore").remove("readAt").apply();
+            attach(again);
+            again.allRead(System.currentTimeMillis());
+            saveRead();
+            changed();
+        } catch (Exception e) { android.util.Log.w("Ping", "restore", e); }
+    }
+
     synchronized void join(String rawCode, String name, String shiur) throws Exception {
         if (node != null) throw new IllegalStateException("already in a network");
         Net net = Net.of(rawCode);
@@ -209,7 +263,8 @@ final class Mesh {
         try { if (log != null) log.close(); } catch (Exception ignored) { }
         log = null;
         keys = null;
-        prefs.edit().remove("readAt").apply();
+        restoring = null;
+        prefs.edit().remove("readAt").remove("restore").apply();
         new PicFiles(new File(dir, "pics")).clear();
         File[] fs = dir.listFiles();
         if (fs != null) for (File f : fs) f.delete();
@@ -225,10 +280,14 @@ final class Mesh {
         node.markRead(chat, upTo);
         if (!Node.MAIN.equals(chat) && !chat.startsWith("g:")) receiptsSoon(Pace.readWait(crowded()));
         Alerts.clearChat(ctx, chat);
+        saveRead();
+        changed();
+    }
+
+    private void saveRead() throws Exception {
         JSONObject r = new JSONObject();
         for (Map.Entry<String, Long> e : node.readAt.entrySet()) r.put(e.getKey(), e.getValue());
         prefs.edit().putString("readAt", r.toString()).apply();
-        changed();
     }
 
     void setRunning(boolean on) {
@@ -286,6 +345,7 @@ final class Mesh {
         lastNew = System.currentTimeMillis();
         boolean dmToMe = false;
         for (Env e : fresh) if ("dm".equals(e.y) && node != null && node.id().equals(e.o)) dmToMe = true;
+        if (restoring != null) { tryRestore(); changed(); return; } // a stand-in identity: no alerts for other people's news
         if (dmToMe) receiptsSoon(Pace.deliveredWait(crowded()));
         Alerts.arrived(ctx, this, fresh);
         changed();
@@ -376,7 +436,7 @@ final class Mesh {
     JSONObject state() {
         JSONObject s = new JSONObject();
         try {
-            s.put("joined", node != null).put("run", wantsRunning()).put("status", status).put("near", nearCount())
+            s.put("joined", node != null).put("restoring", restoring != null).put("run", wantsRunning()).put("status", status).put("near", nearCount())
                 .put("lastSync", lastSync).put("lastNew", lastNew).put("syncs", syncs).put("canAdvertise", canAdvertise)
                 .put("refused", refused).put("update", updater.state()).put("peers", peersList()).put("lastError", lastError)
                 .put("advBusy", advBusy).put("heard", recent(heard)).put("otherNet", recent(otherNet)).put("otherIds", otherIds()).put("scanFor", scanStarted > 0 ? System.currentTimeMillis() - scanStarted : 0L);

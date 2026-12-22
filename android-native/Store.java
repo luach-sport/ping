@@ -160,8 +160,8 @@ final class Store {
             String u = c == null ? "" : c.optString("u", "");
             if (u.isEmpty() || u.equals(adminId)) return;
             if ("ban".equals(e.y)) banned.add(u); else banned.remove(u);
-        } else if ("prof".equals(e.y)) {
-            for (Env old : new ArrayList<>(chains.get(e.a).kept)) if (old != e && "prof".equals(old.y)) drop(old);
+        } else if ("prof".equals(e.y) || "bk".equals(e.y)) { // only the newest profile and backup of each person
+            for (Env old : new ArrayList<>(chains.get(e.a).kept)) if (old != e && e.y.equals(old.y)) drop(old);
         } else if ("del".equals(e.y)) {
             JSONObject c = e.content(net.key);
             String key = c == null ? "" : c.optString("r", "");

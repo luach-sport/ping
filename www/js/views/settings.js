@@ -19,6 +19,7 @@
         row('go', 'share', 'הזמנת חברים', T.D.isAdmin() ? 'שליחת האפליקציה וקוד ההצטרפות' : 'שליחת האפליקציה בבלוטות\'', { v: 'invite' }) +
         row('go', 'shield', 'הגדרות הטלפון', 'בלוטות\', סוללה, הפעלה אוטומטית', { v: 'guide' }) +
         '</div>' +
+        '<div class="list">' + row('go', 'key', 'גיבוי החשבון', T.esc(T.backupLine()), { v: 'backup' }) + '</div>' +
         '<div class="list">' + row('go', 'down', 'עדכון האפליקציה' + (T.updLine().ready ? ' <span class="tag green">חדש</span>' : ''), T.esc(T.updLine().text), { v: 'update' }) + '</div>' +
         '<div class="list">' + row('go', 'info', 'איך פינג עובד', 'הסבר מלא: איך הודעות עוברות, כמה זמן, פרטיות ועוד', { v: 'how' }) +
         row('openSite', 'globe', 'אתר ההסבר', 'כל המסכים עם צילומים, הורדה ושאלות') + '</div>' +

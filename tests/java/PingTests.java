@@ -20,6 +20,7 @@ public class PingTests {
         final List<Env> got = new ArrayList<>();
         UpdateFiles upd;
         Phone(Keys k, String code) { Net n = Net.of(code); node = new Node(k, n, new Store(n)); }
+        Phone(Keys k, Store st) { node = new Node(k, st.net, st); }
     }
 
     /** Two phones meet once. Returns the starter's result ("done", "wrong code", …). */
@@ -348,6 +349,7 @@ public class PingTests {
 
         Keeping.run(code, adminK);
         Meetings.run(code);
+        Restoring.run(code);
 
         // ---------- a new version of the app passing from phone to phone ----------
         java.io.File tmp = java.nio.file.Files.createTempDirectory("ping-upd").toFile();

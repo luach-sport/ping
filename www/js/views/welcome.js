@@ -11,6 +11,7 @@
       '<p class="center muted">הרשת החברתית של הישיבה, בלי אינטרנט. כל טלפון מעביר את ההודעות הלאה לטלפונים שלידו בבלוטות\', עד שהן מגיעות לכולם.</p>' +
       '<button class="btn" data-act="go" data-v="setup" data-p=\'{"mode":"join"}\'>' + T.ic('key') + 'יש לי קוד הצטרפות</button>' +
       '<button class="btn soft" data-act="go" data-v="setup" data-p=\'{"mode":"create"}\'>' + T.ic('building') + 'פתיחת רשת חדשה לישיבה</button>' +
+      '<button class="btn plain" data-act="go" data-v="setup" data-p=\'{"mode":"restore"}\'>' + T.ic('shield') + 'החזרת החשבון שלי (שמרתי גיבוי)</button>' +
       '<p class="hint center">את הקוד מקבלים ממי שפתח את הרשת של הישיבה (המנהל).</p>' +
       '<button class="btn plain" data-act="go" data-v="how">' + T.ic('info') + 'איך זה עובד?</button>' +
       '</div>'

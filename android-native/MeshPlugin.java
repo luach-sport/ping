@@ -83,6 +83,22 @@ public class MeshPlugin extends Plugin {
         } catch (Exception e) { fail(call, e); }
     }
 
+    @PluginMethod public void restore(PluginCall call) {
+        try {
+            mesh.restore(call.getString("code", ""), call.getString("password", ""));
+            call.resolve(js(mesh.state()));
+        } catch (Exception e) { fail(call, e); }
+    }
+
+    @PluginMethod public void backup(PluginCall call) {
+        try {
+            long t = mesh.backup(call.getString("password", ""));
+            JSObject r = new JSObject();
+            r.put("t", t);
+            call.resolve(r);
+        } catch (Exception e) { fail(call, e); }
+    }
+
     /** photo: Base64 JPEG, "" to remove it, or leave it out to keep the current one. */
     @PluginMethod public void profile(PluginCall call) {
         act(call, () -> mesh.node.profile(call.getString("name", ""), call.getString("shiur", ""), call.getString("about", ""), call.getString("photo", null)));
@@ -217,7 +233,7 @@ public class MeshPlugin extends Plugin {
     @PluginMethod public void openAppSettings(PluginCall call) { screen(call, Phone.openAppSettings(getActivity())); }
 
     @PluginMethod public void openUrl(PluginCall call) { screen(call, Phone.openUrl(getActivity(), call.getString("url", ""))); }
-    @PluginMethod public void shareApp(PluginCall call) { screen(call, Phone.shareApp(getActivity())); }
+    @PluginMethod public void shareApp(PluginCall call) { screen(call, Phone.shareApp(getActivity(), mesh.updater.shareFile(), mesh.updater.shareName())); }
 
     @PluginMethod public void checkUpdate(PluginCall call) {
         mesh.updater.checkOnline(true);

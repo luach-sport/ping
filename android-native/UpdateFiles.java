@@ -73,7 +73,7 @@ final class UpdateFiles implements Sync.Updates {
     // ---------- what this phone can give ----------
     @Override public synchronized int bestVersion() { return Math.max(installedVersion, readyVersion()); }
 
-    private synchronized File bestFile() { return readyVersion() > installedVersion ? ready : installedApk; }
+    synchronized File bestFile() { return readyVersion() > installedVersion ? ready : installedApk; }
 
     @Override public synchronized String bestHash() {
         if (readyVersion() > installedVersion) return readyJ.optString("h");

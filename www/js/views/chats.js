@@ -34,7 +34,9 @@
     top: () => T.tabTop(),
     render: () => {
       const v = T.D.view;
-      let html = T.updBanner() + T.netBar();
+      T.restoreWatch();
+      if (T.D.state && T.D.state.restoring) return T.netBar() + T.restoringPanel();
+      let html = T.updBanner() + T.netBar() + T.backupHint();
       if (v && v.banned) html += '<div class="banner" style="margin:8px">מנהל הרשת חסם את החשבון הזה. אפשר לקרוא, אבל לא לשלוח.</div>';
       html += '<div class="wa-list list-pad">' + T.D.chats().map((c) => {
         const group = !!c.group || !!c.main;

@@ -111,9 +111,32 @@ final class Updater {
             JSONObject sent = files.lastSent();
             if (sent != null) s.put("sent", new JSONObject().put("u", sent.optString("u")).put("v", sent.optInt("v"))
                 .put("pct", (int) (100 * sent.optLong("o") / Math.max(1, sent.optLong("s")))).put("t", sent.optLong("t")));
-            s.put("size", files.bestSize());
+            s.put("size", files.bestSize()).put("shareName", shareName());
         } catch (Exception ignored) { }
         return s;
+    }
+
+    /** The newest version this phone has (the one it runs, or one it received and checked): what it sends to a friend. */
+    File shareFile() { return files.bestFile(); }
+
+    private int namedFor = -1;
+    private String named = "";
+
+    /** "1.5": the version name of shareFile(), read from inside that APK. */
+    synchronized String shareName() {
+        int v = files.bestVersion();
+        if (v == namedFor) return named;
+        String n = "";
+        try {
+            android.content.pm.PackageManager pm = ctx.getPackageManager();
+            if (v > files.installedVersion()) {
+                android.content.pm.PackageInfo pi = pm.getPackageArchiveInfo(files.bestFile().getPath(), 0);
+                if (pi != null && pi.versionName != null) n = pi.versionName;
+            } else n = pm.getPackageInfo(ctx.getPackageName(), 0).versionName;
+        } catch (Exception ignored) { }
+        namedFor = v;
+        named = n == null ? "" : n;
+        return named;
     }
 
     /** Looks for a newer version on GitHub. manual = the user pressed the button (else at most every few hours, quietly). */

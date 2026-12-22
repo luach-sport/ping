@@ -25,6 +25,8 @@ final class Node {
     final Store store;
     /** chat → the time of the newest message the user has seen there (kept by Mesh in the phone's settings). */
     final Map<String, Long> readAt = new HashMap<>();
+    /** While a phone waits for its backup it has a stand-in identity, which must not write anything. */
+    volatile boolean waiting;
     private final Map<String, JSONObject> seen = new HashMap<>();
     private final Set<String> undecodable = new HashSet<>();
     private Groups groups;
@@ -47,6 +49,7 @@ final class Node {
     // =====================================================================================================
     private synchronized Env write(String type, String to, byte[] bodyKey, JSONObject content) {
         if (store.isBanned(keys.id)) throw new IllegalStateException("blocked");
+        if (waiting) throw new IllegalStateException("restoring");
         Env e = Env.make(keys, net, store.max(keys.id) + 1, System.currentTimeMillis(), type, to, bodyKey, content);
         if (store.add(e, false) != Store.OK) throw new IllegalStateException("not added");
         return e;
@@ -69,6 +72,22 @@ final class Node {
     }
 
     Env profile(String name, String shiur) throws Exception { return profile(name, shiur, "", ""); }
+
+    /** A backup of this phone's identity, locked with the user's password (Backup). */
+    Env backup(Backup.Lock l) throws Exception { return write("bk", "", net.key, Backup.content(keys, l)); }
+
+    /** When I last saved a backup (0 = never). */
+    synchronized long backupAt() {
+        long t = 0;
+        for (Env e : store.all()) if ("bk".equals(e.y) && e.a.equals(keys.id)) t = Math.max(t, e.t);
+        return t;
+    }
+
+    /** After a restore: everything that was already there counts as read. */
+    synchronized void allRead(long now) throws Exception {
+        org.json.JSONArray cs = view().getJSONArray("chats");
+        for (int i = 0; i < cs.length(); i++) markRead(cs.getJSONObject(i).getString("id"), now);
+    }
 
     private String myPhoto() {
         Env last = null;
@@ -642,7 +661,7 @@ final class Node {
 
         return new JSONObject().put("me", keys.id).put("admin", admin == null ? (iAmAdmin ? keys.id : "") : admin)
             .put("amAdmin", iAmAdmin).put("banned", store.isBanned(keys.id)).put("netName", netName)
-            .put("people", pl).put("chats", chats).put("groups", groupsOut).put("statuses", st).put("count", store.count())
+            .put("backupAt", backupAt()).put("people", pl).put("chats", chats).put("groups", groupsOut).put("statuses", st).put("count", store.count())
             .put("extra", boardAndMinyans(deleted, now));
     }
 
