@@ -23,7 +23,7 @@
         '<div class="info-block"><div class="lbl">🔒 הצפנה</div>רק חברי הקבוצה יכולים לקרוא את ההודעות, גם כשהן עוברות דרך טלפונים של אחרים.</div>' +
         '<div class="info-block" style="padding:0"><div class="wa-head">' + T.plural(g.m.length, 'משתתף אחד', 'משתתפים') + '</div>' +
         members.map((x) => member(x, iAdmin, g.ad.indexOf(x.id) >= 0)).join('') + '</div>' +
-        '<div style="padding:10px"><button class="btn danger" data-act="giLeave">' + T.ic('door') + 'יציאה מהקבוצה</button></div>';
+        T.chatList.buttons(p.id) + '<div style="padding:10px"><button class="btn danger" data-act="giLeave">' + T.ic('door') + 'יציאה מהקבוצה</button></div>';
     }
   };
 

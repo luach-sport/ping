@@ -91,3 +91,10 @@
 .stepper-row { display: flex; align-items: center; gap: 14px; }
 .stepper-row b { font-size: 1.5em; min-width: 30px; text-align: center; }
 .stepper-row .btn { width: 46px; font-size: 1.3em; }
+
+/* pin / delete on a chat's info page */
+.info-block .menu-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 14px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: right; cursor: pointer; font: inherit; font-weight: 600; color: var(--ink); }
+.info-block .menu-item:last-child { border-bottom: 0; }
+.info-block .menu-item.danger { color: var(--red); }
+.info-block .menu-item .i { width: 20px; height: 20px; flex: none; }
+.kbd .info-block .menu-item:focus { outline: none; background: var(--primary-soft); }

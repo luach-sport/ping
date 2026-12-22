@@ -43,13 +43,8 @@
     return D.name(id);
   };
 
-  /** The chat list: the yeshiva's chat first (pinned), then the newest. */
-  D.chats = () => {
-    if (!D.view) return [];
-    const main = D.view.chats.filter((c) => c.main);
-    const rest = D.view.chats.filter((c) => !c.main).sort((a, b) => (b.t || b.created || 0) - (a.t || a.created || 0));
-    return main.concat(rest);
-  };
+  /** The chat list: the yeshiva's chat first, then the ones pinned on this phone, then the newest (T.chatList). */
+  D.chats = () => (D.view ? T.chatList.order(D.view.chats) : []);
 
   D.unreadChats = () => (D.view ? D.view.chats.filter((c) => c.unread > 0).length : 0);
 

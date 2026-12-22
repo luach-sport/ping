@@ -17,6 +17,7 @@
       if (x.ab) html += '<div class="info-block"><div class="lbl">אודות</div><div dir="auto">' + T.esc(x.ab) + '</div></div>';
       if (groups.length) html += '<div class="info-block" style="padding:0"><div class="wa-head">קבוצות משותפות</div>' + groups.map((g) =>
         '<button class="wa-row" data-act="openChat" data-id="' + g.id + '">' + T.chatPic(g.id, 's') + '<span class="body"><span class="name"><bdi>' + T.esc(g.n) + '</bdi></span></span></button>').join('') + '</div>';
+      if (!me) html += T.chatList.buttons(p.id);
       if (me) html += '<div style="padding:10px"><button class="btn soft" data-act="go" data-v="profileEdit">' + T.ic('pencil') + 'עריכת הפרופיל שלי</button></div>';
       else if (T.D.isAdmin() && !x.adm) {
         html += '<div style="padding:10px">' + (x.ban ? '<button class="btn plain" data-act="banOff">' + T.ic('check') + 'ביטול החסימה</button>'

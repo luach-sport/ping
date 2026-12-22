@@ -80,7 +80,8 @@
 
   const load = (id, toBottom, opened) => T.N.call('chat', { chat: id, max: 400 }).then((r) => {
     if (T.R.cur().p.id !== id) return;
-    items = (r && r.items) || [];
+    const gone = T.chatList.cleared(id); // deleted from this phone: only what came after
+    items = ((r && r.items) || []).filter((m) => !gone || m.t > gone);
     const s = JSON.stringify(items.map((m) => [m.k, m.got, m.read, m.del, m.x, m.rx]));
     const box = T.$('#msgs');
     if (!box) return;
