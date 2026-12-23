@@ -18,10 +18,12 @@
       if (r.chat === 'board') { T.R.go('board', {}, { root: true }); return; }
       T.R.go('chats', {}, { root: true }); T.R.go('chat', { id: r.chat });
     }, () => {});
-    T.onResume(() => setTimeout(fromNotification, 150));
+    T.onResume(() => setTimeout(() => { fromNotification(); T.shareIn(); }, 150));
     T.D.loadAll().then(() => {
       T.R.go(T.D.state.joined ? 'chats' : 'welcome', {}, { root: true });
       fromNotification();
+      T.shareIn();
+      setTimeout(T.D.tidySeen, 5000);
     }, (e) => {
       T.$('#screen').innerHTML = '<div class="page"><div class="banner">משהו לא נטען: ' + T.esc(e && e.message ? e.message : e) + '</div></div>';
     });

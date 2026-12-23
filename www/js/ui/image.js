@@ -21,10 +21,10 @@
     return out.length <= MAX_B64 ? out : '';
   };
 
-  /** A profile photo: the middle square, 192px, under ~11KB (it goes to everyone). */
+  /** A profile or group photo: the middle square, 320px, under ~22KB (it goes to everyone, and is shown big). */
   const square = (img) => {
     const side = Math.min(img.naturalWidth, img.naturalHeight);
-    let size = 160, q = 0.65, out = '';
+    let size = 320, q = 0.7, out = '';
     for (let t = 0; t < 6; t++) {
       const c = document.createElement('canvas');
       c.width = c.height = size;
@@ -32,17 +32,26 @@
       g.fillStyle = '#fff'; g.fillRect(0, 0, size, size);
       g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
       out = c.toDataURL('image/jpeg', q).split(',')[1];
-      if (out.length <= 10000) return out;
+      if (out.length <= 30000) return out;
       if (q > 0.45) q -= 0.1; else size = Math.round(size * 0.8);
     }
-    return out.length <= 10000 ? out : '';
+    return out.length <= 30000 ? out : '';
   };
 
-  /** Opens the phone's picture chooser. Resolves {b64, url} or null. */
-  T.pickImage = (asPhoto) => new Promise((resolve) => {
+  /** A picture that is already here (shared from another app): made small the same way. Resolves {b64, url} or null. */
+  T.shrinkData = (dataUrl, asPhoto) => new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => { const b64 = asPhoto ? square(img) : shrink(img); resolve(b64 ? { b64, url: 'data:image/jpeg;base64,' + b64 } : null); };
+    img.onerror = () => resolve(null);
+    img.src = dataUrl;
+  });
+
+  /** Opens the phone's picture chooser (camera = take a picture now). Resolves {b64, url} or null. */
+  T.pickImage = (asPhoto, camera) => new Promise((resolve) => {
     const inp = document.createElement('input');
     inp.type = 'file';
     inp.accept = 'image/*';
+    if (camera) inp.setAttribute('capture', 'environment');
     inp.style.display = 'none';
     document.body.appendChild(inp);
     inp.onchange = () => {

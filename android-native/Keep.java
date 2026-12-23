@@ -15,6 +15,9 @@ final class Keep {
     static final long RECEIPT = TEXT + 3 * DAY;
     /** The most this phone holds, even when everything is new: the oldest goes first. */
     static final int MAX_ITEMS = 15_000;
+    /** No more than this from one person (the oldest go first): one person can't push out everyone else. */
+    static final int PER_PERSON = 2_500;
+    static final long PER_PERSON_PIC_BYTES = 20_000_000L;
     static final long MAX_PIC_BYTES = 120_000_000L;
     /** Before the app existed (1 Sep 2026): a phone whose clock was reset. */
     static final long EPOCH = 1_788_220_800_000L;
@@ -22,8 +25,8 @@ final class Keep {
     /** How long an envelope lives; 0 = for good. */
     static long life(Env e) {
         switch (e.y) {
-            case "gen": case "prof": case "ban": case "unban": case "grp": case "gl": case "bk": return 0;
-            case "st": return STATUS;
+            case "gen": case "prof": case "ban": case "unban": case "grp": case "gl": case "bk": case "gph": return 0;
+            case "st": case "lk": return STATUS;
             case "mny": case "mnj": return MINYAN;
             case "brd": return BOARD;
             case "sv": return VIEWS;

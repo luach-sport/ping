@@ -98,3 +98,14 @@
 .info-block .menu-item.danger { color: var(--red); }
 .info-block .menu-item .i { width: 20px; height: 20px; flex: none; }
 .kbd .info-block .menu-item:focus { outline: none; background: var(--primary-soft); }
+
+/* the search line on top of the chats */
+.search-bar { display: flex; align-items: center; gap: 6px; margin: 8px 10px 2px; padding: 0 10px; background: var(--inset); border-radius: 22px; min-height: 40px; }
+.search-bar > .i { width: 18px; height: 18px; color: var(--muted); flex: none; }
+.search-bar input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; color: var(--ink); padding: 8px 0; outline: none; -webkit-appearance: none; }
+.search-bar input::-webkit-search-cancel-button { display: none; }
+.search-bar .x { border: 0; background: none; color: var(--muted); padding: 4px; display: flex; }
+.search-bar .x .i { width: 18px; height: 18px; }
+#search-res mark { background: var(--gold-soft); color: inherit; border-radius: 3px; padding: 0 1px; }
+.msg.hl { animation: hl 1.8s ease; }
+@keyframes hl { 0%, 60% { box-shadow: 0 0 0 3px var(--gold); } 100% { box-shadow: none; } }

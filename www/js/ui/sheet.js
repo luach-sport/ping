@@ -38,11 +38,11 @@
   });
 
   /** items: [{label, ic, act: fn, danger}] */
-  T.menu = (title, items, top) => {
+  T.menu = (title, items, top, close) => {
     T.sheet((title ? '<h2>' + T.esc(title) + '</h2>' : '') + (top || '') + items.map((it, i) =>
       '<button class="menu-item' + (it.danger ? ' danger' : '') + '" data-act="menuPick" data-i="' + i + '">' + T.ic(it.ic || 'info') + T.esc(it.label) + '</button>').join('') +
-      '<button class="btn plain" data-act="sheetNo">סגירה</button>');
-    T.A.menuPick = (el) => { const it = items[+el.getAttribute('data-i')]; T.closeSheet(); if (it && it.act) it.act(); };
+      '<button class="btn plain" data-act="sheetNo">סגירה</button>', close);
+    T.A.menuPick = (el) => { const it = items[+el.getAttribute('data-i')]; onClose = null; T.closeSheet(); if (it && it.act) it.act(); };
     T.A.sheetNo = () => T.closeSheet();
   };
 
@@ -60,8 +60,10 @@
   T.viewer = (src, k, title) => {
     T.sheet('', null);
     T.$('#layer').innerHTML = '<button class="viewer" data-act="closeViewer" aria-label="סגירת התמונה"><img src="' + src + '" alt=""></button>' +
-      ((k || title) ? '<div class="viewer-bar">' + (title ? '<b><bdi>' + T.esc(title) + '</bdi></b>' : '<span></span>') +
-        (k ? '<button class="btn small" data-act="viewerMenu" data-k="' + T.esc(k) + '">' + T.ic('more') + 'פעולות</button>' : '') + '</div>' : '');
+      '<div class="viewer-bar">' + (title ? '<b><bdi>' + T.esc(title) + '</bdi></b>' : '<span></span>') + '<span class="viewer-btns">' +
+        '<button class="btn small" data-act="viewerSave">' + T.ic('download') + 'שמירה</button>' +
+        (k ? '<button class="btn small" data-act="viewerMenu" data-k="' + T.esc(k) + '">' + T.ic('more') + 'פעולות</button>' : '') + '</span></div>';
+    T.A.viewerSave = () => T.saveImage({ b64: src.indexOf('base64,') > 0 ? src.split('base64,')[1] : '', k: k || '', name: title || 'ping' });
     const b = T.$('#layer .viewer-bar .btn');
     if (b && document.documentElement.classList.contains('kbd')) b.focus();
   };

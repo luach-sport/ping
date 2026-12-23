@@ -9,8 +9,12 @@
   const pins = () => T.prefs.get('pins', []);
   const cleared = (id) => T.prefs.get('cleared', {})[id] || 0;
 
+  const muted = () => T.prefs.get('muted', []);
+
   const L = T.chatList = {
     pinned: (id) => id === 'main' || pins().indexOf(id) >= 0,
+    /** No notifications from this chat (a tag still comes through). */
+    muted: (id) => muted().indexOf(id) >= 0,
     /** Messages up to this time were deleted from this phone's screens (0 = none). */
     cleared,
     /** Order for the list: the yeshiva's chat, then pinned ones (newest pin first), then the rest by time; deleted ones hidden. */
@@ -36,6 +40,16 @@
     return true;
   };
 
+  const setMute = (id, on) => {
+    const m = muted().filter((x) => x !== id);
+    if (on) m.push(id);
+    T.prefs.set('muted', m);
+    T.N.call('mute', { chats: m }).catch(() => null);
+    T.toast(on ? 'ההתראות של הצ\'אט הושתקו. תיוג שלך עדיין יגיע' : 'ההתראות חזרו');
+    T.R.refresh();
+  };
+  T.A.clMute = (el) => { const id = el.getAttribute('data-id'); setMute(id, !L.muted(id)); };
+
   const remove = (id) => {
     const name = T.D.chatTitle(id), group = id.indexOf('g:') === 0;
     T.confirm({
@@ -57,20 +71,26 @@
 
   /** The menu of one chat (holding it in the list). */
   L.menu = (id) => {
-    if (id === 'main') { T.toast('הקבוצה של הישיבה תמיד למעלה'); return; }
+    const quiet = L.muted(id);
+    const mute = { label: quiet ? 'ביטול ההשתקה' : 'השתקת התראות', ic: quiet ? 'bell' : 'mute', act: () => setMute(id, !quiet) };
+    if (id === 'main') { T.menu(T.D.chatTitle(id), [mute]); return; } // the yeshiva's chat is always on top
     const on = L.pinned(id);
     T.menu(T.D.chatTitle(id), [
       { label: on ? 'ביטול הצמדה' : 'הצמדה למעלה', ic: 'pin', act: () => setPin(id, !on) },
+      mute,
       { label: 'מחיקת הצ\'אט', ic: 'trash', danger: true, act: () => remove(id) }
     ]);
   };
 
   /** The same two, as buttons on the chat's info page (keypad phones can't hold). */
   L.buttons = (id) => {
-    if (id === 'main' || !T.D.chatRow(id)) return '';
+    const quiet = L.muted(id);
+    const mute = '<button class="menu-item" data-act="clMute" data-id="' + T.esc(id) + '">' + T.ic(quiet ? 'bell' : 'mute') + (quiet ? 'ביטול ההשתקה' : 'השתקת התראות') + '</button>';
+    if (id === 'main') return '<div class="info-block" style="padding:0">' + mute + '</div>';
+    if (!T.D.chatRow(id)) return '';
     const on = L.pinned(id);
     return '<div class="info-block" style="padding:0">' +
-      '<button class="menu-item" data-act="clPin" data-id="' + T.esc(id) + '">' + T.ic('pin') + (on ? 'ביטול הצמדה' : 'הצמדת הצ\'אט למעלה') + '</button>' +
+      '<button class="menu-item" data-act="clPin" data-id="' + T.esc(id) + '">' + T.ic('pin') + (on ? 'ביטול הצמדה' : 'הצמדת הצ\'אט למעלה') + '</button>' + mute +
       '<button class="menu-item danger" data-act="clDel" data-id="' + T.esc(id) + '">' + T.ic('trash') + 'מחיקת הצ\'אט</button></div>';
   };
   T.A.clPin = (el) => { const id = el.getAttribute('data-id'); setPin(id, !L.pinned(id)); };

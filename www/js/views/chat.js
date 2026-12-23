@@ -15,26 +15,37 @@
     return p.t ? 'פעילות אחרונה ' + T.ago(p.t) : (p.c || '');
   };
 
+  const onlyAdmins = (id) => { const g = id.indexOf('g:') === 0 ? T.D.group(id) : null; return !!g && g.w === 'ad' && (g.ad || []).indexOf(T.D.view.me) < 0; };
   const canWrite = (id) => {
     const v = T.D.view;
     if (!v || v.banned) return false;
-    if (id.indexOf('g:') === 0) return !!T.D.group(id);
+    if (id.indexOf('g:') === 0) return !!T.D.group(id) && !onlyAdmins(id);
     return true;
   };
+  T.canWriteIn = canWrite;
+  /** Reacting and voting: also in a group where only the admins write. */
+  T.canReact = (id) => { const v = T.D.view; return !!v && !v.banned && (id.indexOf('g:') !== 0 || !!T.D.group(id)); };
 
   const quoteHtml = (q) => q.st
     ? '<span class="quote st"><b>' + T.esc(q.a === T.D.view.me ? 'הסטטוס שלך' : 'הסטטוס של ' + T.D.name(q.a)) + '</b><span dir="auto">' + T.esc((q.img ? '📷 ' : '') + (q.x || (q.img ? 'תמונה' : ''))) + '</span>' +
       (q.img ? '' : '<i style="background:' + T.ST_COLORS[(q.bg || 0) % T.ST_COLORS.length] + '"></i>') + '</span>'
     : '<span class="quote"><b>' + T.esc(T.D.name(q.a)) + '</b><span dir="auto">' + T.esc((q.img ? '📷 ' : '') + (q.x || (q.img ? 'תמונה' : ''))) + '</span></span>';
 
-  /** The emoji under a message: each one with how many, mine marked. A tap shows who. */
+  /** The emoji under a message: each one with how many, mine marked. A tap adds the same one (or takes mine back);
+      holding one shows who reacted (also "מי הגיב" in the message's menu, for keypad phones). */
   const reactHtml = (m) => {
     if (!m.rx || !m.rx.length) return '';
-    const by = {};
+    const by = {}, me = T.D.view.me;
     m.rx.forEach((r) => { (by[r.e] = by[r.e] || []).push(r.u); });
-    const mine = m.rx.some((r) => r.u === T.D.view.me);
-    return '<button class="reacts' + (mine ? ' mine' : '') + '" data-act="reactWho" data-k="' + T.esc(m.k) + '" aria-label="תגובות">' +
-      Object.keys(by).map((e) => e + (by[e].length > 1 ? '<small>' + by[e].length + '</small>' : '')).join('') + '</button>';
+    return '<span class="reacts">' + Object.keys(by).map((e) => '<button class="rx-chip' + (by[e].indexOf(me) >= 0 ? ' mine' : '') + '" data-act="rxTap" data-k="' + T.esc(m.k) + '" data-e="' + e + '" aria-label="' +
+      T.esc((by[e].indexOf(me) >= 0 ? 'ביטול ' : 'גם אני ') + e) + '">' + e + (by[e].length > 1 ? '<small>' + by[e].length + '</small>' : '') + '</button>').join('') + '</span>';
+  };
+  T.A.rxTap = (el) => {
+    if (T.justSwiped()) return;
+    const k = el.getAttribute('data-k'), e = el.getAttribute('data-e'), m = T.chatItem(k);
+    if (!m || !T.canReact(T.R.cur().p.id)) { T.A.reactWho(el); return; } // can't react here: only see who
+    const mine = (m.rx || []).filter((r) => r.u === T.D.view.me)[0];
+    T.react(k, mine && mine.e === e ? '' : e);
   };
 
   /** The text of a message, with "@name" of tagged people highlighted (me more strongly). */
@@ -63,7 +74,7 @@
       const who = isGroup && !m.mine && first ? '<span class="who" style="color:' + T.color(m.a) + '"><bdi>' + T.esc(T.D.name(m.a)) + '</bdi></span>' : '';
       const meta = '<span class="meta">' + (m.ed && !m.del ? 'נערכה · ' : '') + T.clock(m.t) + (m.mine && !isGroup && !m.del ? ' ' + T.ticks(m) : '') + '</span>';
       const body = m.del ? '<span class="deleted">🚫 ' + (m.mine ? 'מחקת את ההודעה' : 'ההודעה נמחקה') + '</span>'
-        : (m.q ? quoteHtml(m.q) : '') + (m.img ? T.imgSlot(m.k) : '') + (m.x ? '<span class="txt" dir="auto">' + textHtml(m) + '</span>' : '');
+        : (m.q ? quoteHtml(m.q) : '') + (m.img ? T.imgSlot(m.k) : '') + (m.po ? T.pollHtml(m) : m.x ? '<span class="txt" dir="auto">' + textHtml(m) + '</span>' : '');
       html += '<div class="msg ' + (m.mine ? 'out' : 'in') + (first ? ' first' : '') + (m.rx && m.rx.length && !m.del ? ' has-rx' : '') + '" tabindex="0" data-act="msgMenu" data-k="' + T.esc(m.k) + '">' + who + body + meta + (m.del ? '' : reactHtml(m)) + '</div>';
       prev = m;
     });
@@ -71,18 +82,20 @@
   };
 
   /** The chat was just opened: where the messages since the last visit begin. */
+  // the line goes above the first message that got here since the last visit, also one that came late and went higher up
   const findLine = () => {
     const l = items.filter((m) => !m.mine && !m.del);
-    const from = l.length - Math.min(fresh, l.length);
-    if (fresh) { lineAt = l.length ? l[from].k : ''; fresh = l.length - from; }
-    T.chatScroll.old(l.slice(0, from).map((m) => m.k));
+    const nw = l.filter((m) => m.nw);
+    lineAt = fresh && nw.length ? nw[0].k : '';
+    fresh = lineAt ? nw.length : 0;
+    T.chatScroll.old(l.filter((m) => !m.nw).map((m) => m.k));
   };
 
-  const load = (id, toBottom, opened) => T.N.call('chat', { chat: id, max: 400 }).then((r) => {
+  const load = (id, toBottom, opened) => T.N.call('chat', { chat: id, max: T.R.cur().p.at ? 3000 : 400 }).then((r) => {
     if (T.R.cur().p.id !== id) return;
     const gone = T.chatList.cleared(id); // deleted from this phone: only what came after
-    items = ((r && r.items) || []).filter((m) => !gone || m.t > gone);
-    const s = JSON.stringify(items.map((m) => [m.k, m.got, m.read, m.del, m.x, m.rx]));
+    items = ((r && r.items) || []).filter((m) => !gone || (m.r || m.t) > gone);
+    const s = JSON.stringify(items.map((m) => [m.k, m.got, m.read, m.del, m.x, m.rx, m.votes]));
     const box = T.$('#msgs');
     if (!box) return;
     if (s !== sig || toBottom) {
@@ -90,10 +103,13 @@
       if (opened) findLine();
       T.chatScroll.draw(bubbles(id), toBottom);
       T.loadImages(box);
+      const at = T.R.cur().p.at;
+      if (opened && at && !T.chatScroll.goTo(at)) T.toast('ההודעה כבר לא שמורה בטלפון');
     }
-    const lastIn = items.filter((m) => !m.mine).pop();
+    // read up to the last one that got here (not the newest by time: one that came late counts too)
+    const upTo = items.reduce((a, m) => m.mine ? a : Math.max(a, m.r || m.t), 0);
     const row = T.D.chatRow(id);
-    if (lastIn && (!row || row.unread)) T.N.call('read', { chat: id, upTo: lastIn.t }).then(() => T.D.loadView()).then(() => T.R.chrome());
+    if (upTo && (!row || row.unread)) T.N.call('read', { chat: id, upTo: upTo }).then(() => T.D.loadView()).then(() => T.R.chrome());
   });
 
   const replyBox = () => {
@@ -120,7 +136,7 @@
           '<textarea id="chat-text" rows="1" maxlength="2000" placeholder="הודעה"></textarea>' +
           '<button class="ib" data-act="chatPic" aria-label="תמונה">' + T.ic('camera') + '</button></div>' +
           '<button class="go" data-act="chatSend" aria-label="שליחה">' + T.ic('send') + '</button></div>'
-          : '<div class="bar-note">' + (T.D.view && T.D.view.banned ? 'החשבון חסום, אי אפשר לשלוח' : 'אתה כבר לא בקבוצה הזאת') + '</div>') + '</div>';
+          : '<div class="bar-note">' + (T.D.view && T.D.view.banned ? 'החשבון חסום, אי אפשר לשלוח' : onlyAdmins(p.id) ? 'רק מנהלי הקבוצה שולחים הודעות' : 'אתה כבר לא בקבוצה הזאת') + '</div>') + '</div>';
     },
     mount: (root, p) => {
       editing = null; tagged = [];
@@ -185,15 +201,16 @@
       if (!el) return;
       x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; sideways = false;
       el.style.transition = 'none';
-      // Holding a message (a picture too) opens its menu, like in WhatsApp; a short tap on a picture still opens it
-      const target = el;
+      // Holding a message (a picture too) opens its menu, like in WhatsApp; a short tap on a picture still opens it.
+      // Holding an emoji under it shows who reacted.
+      const target = el, chip = e.target.closest('.rx-chip');
       clearTimeout(hold);
       hold = setTimeout(() => {
         hold = null;
         if (sideways) return;
         swiped = Date.now() + 400; // the tap that ends this hold must not open the picture as well
         try { if (navigator.vibrate) navigator.vibrate(15); } catch (err) { /* no vibration */ }
-        T.msgMenuFor(target);
+        if (chip) T.A.reactWho(chip); else T.msgMenuFor(target);
       }, 480);
     }, { passive: true });
     box.addEventListener('touchmove', (e) => {
@@ -256,7 +273,23 @@
   /** Sends a reaction ("" = take mine away) and shows it at once. */
   T.react = (k, e) => T.N.call('react', { k, e }).then(() => { sig = ''; const id = T.R.cur().p.id; if (id) load(id, false); }, () => T.toast('לא הצלחתי'));
 
-  T.A.chatPic = () => T.pickImage().then((p) => { if (p) { pic = p; replyBox(); } });
+  T.A.chatPic = () => {
+    const id = T.R.cur().p.id, got = (p) => { if (p) { pic = p; replyBox(); } };
+    if (id.indexOf('g:') !== 0) { T.pickFrom().then(got); return; }
+    T.menu('צירוף', [ // in a group: a poll too
+      { label: 'צילום במצלמה', ic: 'camera', act: () => T.pickImage(false, true).then(got) },
+      { label: 'בחירה מהגלריה', ic: 'image', act: () => T.pickImage(false, false).then(got) },
+      { label: 'סקר', ic: 'poll', act: () => T.pollNew(id) }
+    ]);
+  };
+  /** Something shared from another app: the picture attached and the text typed, ready to send. */
+  T.chatPrefill = (p, x) => {
+    const ta = T.$('#chat-text');
+    if (!ta) return;
+    if (p) { pic = p; replyBox(); }
+    if (x) T.insertAt(ta, x);
+    ta.focus();
+  };
   T.A.chatClear = () => {
     if (editing) { const ta = T.$('#chat-text'); if (ta) ta.value = ''; }
     pic = null; quote = null; editing = null; replyBox();

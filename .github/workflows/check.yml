@@ -1,0 +1,60 @@
+name: Check a branch (test APK only, nothing is published)
+
+# Builds every branch except main, so a new version can be tried before it goes out.
+# No signing key, no release, no website: the APK is only kept as a file on the run.
+on:
+  push:
+    branches-ignore: [main, gh-pages]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      APP_VERSION: 'check'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm install --no-audit --no-fund
+      - name: Mesh tests
+        run: bash tests/java/run.sh
+      - run: node scripts/prepare-web.mjs
+      - run: npx cap add android
+      - run: bash scripts/patch-android.sh
+      - run: npx cap sync android
+      - name: Build a test APK (debug key)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          set -o pipefail
+          OK=false
+          for i in 1 2 3; do
+            if ./gradlew assembleDebug --no-daemon 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then OK=true; break; fi
+            grep -qE "status code (429|5[0-9][0-9])|timed out|Connection reset" "$RUNNER_TEMP/gradle.log" || break
+            sleep $((i * 60))
+          done
+          if [ "$OK" != "true" ]; then
+            grep -E "\.java:[0-9]+: error|error:|What went wrong" -A2 "$RUNNER_TEMP/gradle.log" | head -40 | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          fi
+          cp app/build/outputs/apk/debug/app-debug.apk ../ping-test.apk
+      - name: What is inside
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/aapt" dump badging ping-test.apk | grep -E "package|sdkVersion|uses-permission" | head -30
+          "$BT/aapt" dump xmltree ping-test.apk AndroidManifest.xml | grep -c "android.intent.action.SEND"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ping-test-apk
+          path: ping-test.apk
+          retention-days: 7

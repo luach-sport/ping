@@ -13,6 +13,8 @@
     const id = T.R.cur().p.id, items = [];
     if (T.$('#chat-text')) items.push({ label: 'תשובה', ic: 'reply', act: () => T.chatReply({ k: m.k, a: m.a, x: m.x, img: m.img }) });
     if (m.x) items.push({ label: 'העתקה', ic: 'copy', act: () => copy(m.x) });
+    if (m.img) items.push({ label: 'שמירה בגלריה', ic: 'download', act: () => T.saveImage({ k: m.k, name: 'ping' }) });
+    if (m.rx && m.rx.length) items.push({ label: 'מי הגיב', ic: 'smile', act: () => T.A.reactWho(el) });
     if (m.mine && m.x && T.$('#chat-text')) items.push({ label: 'עריכה', ic: 'pencil', act: () => T.chatEdit(m) });
     if (!m.mine && id !== m.a) items.push({ label: T.pre('הודעה פרטית ל', T.D.name(m.a)), ic: 'chat', act: () => T.R.go('chat', { id: m.a }) });
     if (m.mine || (T.D.isAdmin() && id === 'main')) {
@@ -23,7 +25,7 @@
     }
     const when = T.dayName(m.t) + ' ' + T.clock(m.t) + (m.mine && id.indexOf('g:') < 0 && id !== 'main' ? (m.read ? ' · נקרא' : m.got ? ' · נמסר' : ' · בדרך') : '');
     const myRx = (m.rx || []).filter((r) => r.u === T.D.view.me)[0];
-    const top = T.$('#chat-text') ? '<div class="react-row">' + T.QUICK.map((e) => '<button class="em' + (myRx && myRx.e === e ? ' on' : '') + '" data-act="reactPick" data-e="' + e + '" aria-label="תגובה ' + e + '">' + e + '</button>').join('') +
+    const top = T.canReact(id) ? '<div class="react-row">' + T.QUICK.map((e) => '<button class="em' + (myRx && myRx.e === e ? ' on' : '') + '" data-act="reactPick" data-e="' + e + '" aria-label="תגובה ' + e + '">' + e + '</button>').join('') +
       '<button class="em more" data-act="reactMore" aria-label="עוד אימוג\'י">' + T.ic('plus') + '</button></div>' : '';
     T.menu(when, items, top);
     T.A.reactPick = (b) => { const e = b.getAttribute('data-e'); T.closeSheet(); T.react(m.k, myRx && myRx.e === e ? '' : e); };

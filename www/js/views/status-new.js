@@ -28,14 +28,16 @@
     send(x, '', bg);
   };
 
-  T.A.stPhoto = () => T.pickImage().then((p) => {
-    if (!p) return;
+  T.A.stPhoto = () => T.pickFrom().then((p) => { if (p) T.statusWithPicture(p, ''); });
+  /** The picture, a line to write under it, and "upload". */
+  T.statusWithPicture = (p, x) => {
     pic = p;
     T.sheet('');
     T.$('#layer').innerHTML = '<div class="st-write" style="background:#000">' +
       '<div class="row-top"><button class="icon" data-act="stCancel" aria-label="ביטול">' + T.ic('x') + '</button></div>' +
       '<div class="preview"><img src="' + p.url + '" alt=""></div>' +
       '<div class="row-bottom"><input id="st-cap" maxlength="300" placeholder="הוספת כיתוב…" data-enter="stSendPhoto"><button class="go" data-act="stSendPhoto" aria-label="העלאה">' + T.ic('send') + '</button></div></div>';
-  });
+    if (x) T.$('#st-cap').value = x.slice(0, 300);
+  };
   T.A.stSendPhoto = () => send(T.$('#st-cap').value.trim(), pic.b64, 0);
 })();

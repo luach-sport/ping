@@ -26,6 +26,9 @@ final class Alerts {
 
     /** chat → the last lines shown in its notification (cleared when the chat is read). */
     private static final Map<String, ArrayList<String>> lines = new HashMap<>();
+    /** Who wrote the last line of each chat's notification (its photo is shown), and the round photos made so far. */
+    private static final Map<String, String> lastFrom = new HashMap<>();
+    private static final Map<Integer, android.graphics.Bitmap> faces = new HashMap<>();
 
     static void channels(Context c) {
         if (Build.VERSION.SDK_INT < 26) return;
@@ -100,6 +103,8 @@ final class Alerts {
             if (text.isEmpty() && x.optBoolean("img")) text = "📷 תמונה";
             if (text.length() > 140) text = text.substring(0, 140) + "…";
             boolean mention = node.mentionsMe(x);
+            if (!mention && m.isMuted(chat)) continue; // muted: only a tag comes through
+            synchronized (lines) { lastFrom.put(chat, e.a); }
             String line = (chat.equals(e.a) ? "" : node.nameOf(e.a) + ": ") + text;
             synchronized (lines) {
                 ArrayList<String> l = lines.get(chat);
@@ -169,6 +174,16 @@ final class Alerts {
         if (l.size() > 1) style.setSummaryText(l.size() + " הודעות חדשות");
         Notification.Builder b = builder(c, CH_NEW).setContentTitle(title).setContentText(l.get(l.size() - 1)).setStyle(style)
             .setContentIntent(openApp(c, chat)).setAutoCancel(true).setShowWhen(true).setOnlyAlertOnce(!alert).setNumber(l.size());
+        String from;
+        synchronized (lines) { from = lastFrom.get(chat); }
+        String ph = from == null ? null : node.photoOf(from);
+        android.graphics.Bitmap face = ph == null ? null : faces.get(ph.hashCode());
+        if (face == null && ph != null) {
+            face = Gallery.round(ph);
+            if (faces.size() > 40) faces.clear();
+            if (face != null) faces.put(ph.hashCode(), face);
+        }
+        if (face != null) b.setLargeIcon(face); // the sender's profile photo, like in WhatsApp
         if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH).setDefaults(alert ? Notification.DEFAULT_ALL : 0);
         int req = chatId(chat);
         Intent read = new Intent(c, NotifReceiver.class).setAction(NotifReceiver.READ).putExtra(EXTRA_CHAT, chat);
@@ -195,7 +210,7 @@ final class Alerts {
     }
 
     static void clearChat(Context c, String chat) {
-        synchronized (lines) { lines.remove(chat); }
+        synchronized (lines) { lines.remove(chat); lastFrom.remove(chat); }
         try { nm(c).cancel(chatId(chat)); } catch (Exception ignored) { }
     }
 

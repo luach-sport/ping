@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -162,6 +163,14 @@ final class Store {
             if ("ban".equals(e.y)) banned.add(u); else banned.remove(u);
         } else if ("prof".equals(e.y) || "bk".equals(e.y)) { // only the newest profile and backup of each person
             for (Env old : new ArrayList<>(chains.get(e.a).kept)) if (old != e && e.y.equals(old.y)) drop(old);
+        } else if ("gph".equals(e.y)) { // only the newest picture of each group from each admin
+            JSONObject c = e.content(net.key);
+            String g = c == null ? "" : c.optString("g");
+            for (Env old : new ArrayList<>(chains.get(e.a).kept)) {
+                if (old == e || !"gph".equals(old.y)) continue;
+                JSONObject oc = old.content(net.key);
+                if (oc != null && g.equals(oc.optString("g"))) drop(old);
+            }
         } else if ("del".equals(e.y)) {
             JSONObject c = e.content(net.key);
             String key = c == null ? "" : c.optString("r", "");
@@ -212,6 +221,27 @@ final class Store {
             mortal.add(e);
             picBytes += e.picLen;
         }
+        // one person can't push everyone else's messages out (a phone with a changed app that writes thousands)
+        Map<String, List<Env>> byPerson = new HashMap<>();
+        Set<Env> capped = new HashSet<>();
+        for (Env e : mortal) { List<Env> l = byPerson.get(e.a); if (l == null) { l = new ArrayList<>(); byPerson.put(e.a, l); } l.add(e); }
+        for (List<Env> l : byPerson.values()) {
+            long bytes = 0;
+            for (Env e : l) bytes += e.picLen;
+            if (l.size() <= Keep.PER_PERSON && bytes <= Keep.PER_PERSON_PIC_BYTES) continue;
+            Collections.sort(l, (x, y) -> Long.compare(Keep.time(x), Keep.time(y)));
+            int extra = l.size() - Keep.PER_PERSON;
+            for (Env e : l) {
+                if (extra <= 0 && bytes <= Keep.PER_PERSON_PIC_BYTES) break;
+                if (extra <= 0 && !e.hasPic()) continue;
+                gone.add(e);
+                capped.add(e);
+                extra--;
+                bytes -= e.picLen;
+                picBytes -= e.picLen;
+            }
+        }
+        if (!capped.isEmpty()) mortal.removeAll(capped);
         int over = order.size() - gone.size() - Keep.MAX_ITEMS;
         if (over > 0 || picBytes > Keep.MAX_PIC_BYTES) {
             Collections.sort(mortal, (x, y) -> Long.compare(Keep.time(x), Keep.time(y)));

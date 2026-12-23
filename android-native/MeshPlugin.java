@@ -17,7 +17,8 @@ import org.json.JSONObject;
 @CapacitorPlugin(name = "Ping", permissions = {
     @Permission(alias = "bt", strings = { "android.permission.BLUETOOTH_SCAN", "android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_ADVERTISE" }),
     @Permission(alias = "location", strings = { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }),
-    @Permission(alias = "notifications", strings = { "android.permission.POST_NOTIFICATIONS" })
+    @Permission(alias = "notifications", strings = { "android.permission.POST_NOTIFICATIONS" }),
+    @Permission(alias = "storage", strings = { "android.permission.WRITE_EXTERNAL_STORAGE" })
 })
 public class MeshPlugin extends Plugin {
     private Mesh mesh;
@@ -134,6 +135,74 @@ public class MeshPlugin extends Plugin {
         MainActivity.pendingChat = null;
         r.put("chat", c == null ? "" : c);
         call.resolve(r);
+    }
+
+    /** What another app shared into Ping: {img, x, wait} (wait = the picture is still being read). Once. */
+    @PluginMethod public void takeShared(PluginCall call) {
+        JSObject r = new JSObject();
+        String img = MainActivity.sharedImage, x = MainActivity.sharedText;
+        boolean wait = "".equals(img);
+        if (!wait) { MainActivity.sharedImage = null; MainActivity.sharedText = null; }
+        r.put("img", img == null ? "" : img);
+        r.put("x", wait || x == null ? "" : x);
+        r.put("wait", wait);
+        call.resolve(r);
+    }
+
+    /** Saves a picture (Base64 JPEG, or the picture of a message/status/profile by key) into the gallery. */
+    @PluginMethod public void saveImage(PluginCall call) {
+        if (Gallery.needsPermission() && getPermissionState("storage") != com.getcapacitor.PermissionState.GRANTED) {
+            requestPermissionForAlias("storage", call, "saveImageGo");
+            return;
+        }
+        saveImageGo(call);
+    }
+
+    @PermissionCallback
+    private void saveImageGo(PluginCall call) {
+        String b64 = call.getString("b64", "");
+        if (b64.isEmpty() && mesh.node != null) b64 = mesh.node.image(call.getString("k", ""));
+        boolean ok = b64 != null && !b64.isEmpty() && Gallery.save(getContext(), b64, call.getString("name", "ping"));
+        screen(call, ok);
+    }
+
+    /** Chats with no notifications (only when someone tags me). */
+    @PluginMethod public void mute(PluginCall call) {
+        try {
+            mesh.setMuted(list(call.getArray("chats")));
+            call.resolve();
+        } catch (Exception e) { fail(call, e); }
+    }
+
+    @PluginMethod public void search(PluginCall call) {
+        try {
+            JSObject r = new JSObject();
+            r.put("items", mesh.node == null ? new org.json.JSONArray() : mesh.node.search(call.getString("q", ""), call.getInt("max", 60)));
+            call.resolve(r);
+        } catch (Exception e) { fail(call, e); }
+    }
+
+    @PluginMethod public void like(PluginCall call) { act(call, () -> mesh.node.like(call.getString("k", ""), call.getBoolean("on", true))); }
+
+    @PluginMethod public void poll(PluginCall call) {
+        act(call, () -> mesh.node.poll(call.getString("chat", ""), call.getString("x", ""), list(call.getArray("po")), call.getBoolean("pm", false)));
+    }
+
+    @PluginMethod public void vote(PluginCall call) {
+        act(call, () -> {
+            List<Integer> c = new ArrayList<>();
+            com.getcapacitor.JSArray a = call.getArray("c");
+            for (int i = 0; a != null && i < a.length(); i++) c.add(a.getInt(i));
+            return mesh.node.vote(call.getString("k", ""), c);
+        });
+    }
+
+    @PluginMethod public void groupPhoto(PluginCall call) {
+        act(call, () -> mesh.node.groupPhoto(call.getString("g", "").replaceFirst("^g:", ""), call.getString("photo", "")));
+    }
+
+    @PluginMethod public void groupRules(PluginCall call) {
+        act(call, () -> mesh.node.groupRules(call.getString("g", "").replaceFirst("^g:", ""), call.getBoolean("only", false)));
     }
 
     @PluginMethod public void status(PluginCall call) {

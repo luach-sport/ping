@@ -11,7 +11,7 @@
         const ppl = T.D.people().slice().sort((a, b) => (b.me - a.me) || (b.adm - a.adm) || a.n.localeCompare(b.n, 'he'));
         return '<div class="info-top">' + T.chatPic('main', 'xl') + '<h2><bdi>' + T.esc(T.D.netName()) + '</bdi></h2><span class="muted">הקבוצה של כל הישיבה · ' + T.plural(ppl.length, 'משתתף אחד', 'משתתפים') + '</span></div>' +
           '<div class="info-block"><div class="lbl">מה זה</div>כל מי שנמצא ברשת נמצא בקבוצה הזאת. מנהל הרשת יכול למחוק הודעות ולחסום.</div>' +
-          '<div class="info-block" style="padding:0"><div class="wa-head">משתתפים</div>' + ppl.map((x) => member(x, false, x.adm)).join('') + '</div>';
+          T.chatList.buttons('main') + '<div class="info-block" style="padding:0"><div class="wa-head">משתתפים</div>' + ppl.map((x) => member(x, false, x.adm)).join('') + '</div>';
       }
       const g = T.D.group(p.id);
       if (!g) return '<div class="empty">הקבוצה לא נמצאה</div>';
@@ -19,7 +19,9 @@
       const members = g.m.map((id) => T.D.person(id)).sort((a, b) => (b.me - a.me) || ((g.ad.indexOf(b.id) >= 0) - (g.ad.indexOf(a.id) >= 0)));
       return '<div class="info-top">' + T.chatPic(p.id, 'xl') + '<h2><bdi>' + T.esc(g.n) + '</bdi></h2><span class="muted">קבוצה · ' + T.plural(g.m.length, 'משתתף אחד', 'משתתפים') + '</span>' +
         '<span class="small faint">' + (g.by === T.D.view.me ? 'יצרת את הקבוצה' : 'נוצרה על ידי ' + T.esc(T.D.name(g.by))) + ', ' + T.esc(T.dayName(g.created)) + '</span>' +
-        (iAdmin ? '<div class="info-actions"><button class="btn soft" data-act="giRename">' + T.ic('pencil') + 'שינוי שם</button><button class="btn soft" data-act="giAdd">' + T.ic('plus') + 'הוספה</button></div>' : '') + '</div>' +
+        (iAdmin ? '<div class="info-actions"><button class="btn soft" data-act="giRename">' + T.ic('pencil') + 'שינוי שם</button><button class="btn soft" data-act="giPhoto">' + T.ic('camera') + 'תמונה</button><button class="btn soft" data-act="giAdd">' + T.ic('plus') + 'הוספה</button></div>' : '') + '</div>' +
+        '<div class="info-block"><div class="lbl">מי יכול לשלוח הודעות</div>' + (g.w === 'ad' ? 'רק מנהלי הקבוצה. השאר קוראים, מגיבים ומצביעים בסקרים.' : 'כל המשתתפים') +
+          (iAdmin ? '<button class="btn soft small" style="margin-top:6px" data-act="giRules">' + T.ic('gear') + 'שינוי</button>' : '') + '</div>' +
         '<div class="info-block"><div class="lbl">🔒 הצפנה</div>רק חברי הקבוצה יכולים לקרוא את ההודעות, גם כשהן עוברות דרך טלפונים של אחרים.</div>' +
         '<div class="info-block" style="padding:0"><div class="wa-head">' + T.plural(g.m.length, 'משתתף אחד', 'משתתפים') + '</div>' +
         members.map((x) => member(x, iAdmin, g.ad.indexOf(x.id) >= 0)).join('') + '</div>' +
@@ -56,6 +58,24 @@
     T.A.sheetNo = () => T.closeSheet();
   };
   T.A.giRenameOk = () => { const n = T.$('#gi-name').value.trim(); if (!n) return; T.closeSheet(); edit({ name: n }, 'השם שונה'); };
+
+  /** The group's picture (admins): a new one, or taking it away. */
+  T.A.giPhoto = () => {
+    const id = T.R.cur().p.id, g = T.D.group(id);
+    const set = (photo, done) => T.N.call('groupPhoto', { g: id, photo }).then(() => { T.toast(done); return T.D.loadView(); }).then(() => T.R.refresh(), () => T.toast('לא הצלחתי'));
+    const items = [{ label: 'צילום במצלמה', ic: 'camera', act: () => T.pickImage(true, true).then((p) => { if (p) set(p.b64, 'התמונה עודכנה'); }) },
+      { label: 'בחירה מהגלריה', ic: 'image', act: () => T.pickImage(true, false).then((p) => { if (p) set(p.b64, 'התמונה עודכנה'); }) }];
+    if (g && g.ph) items.push({ label: 'הסרת התמונה', ic: 'trash', danger: true, act: () => set('', 'התמונה הוסרה') });
+    T.menu('תמונת הקבוצה', items);
+  };
+  T.A.giRules = () => {
+    const id = T.R.cur().p.id;
+    const set = (only) => T.N.call('groupRules', { g: id, only }).then(() => T.D.loadView()).then(() => { T.toast(only ? 'עכשיו רק מנהלים שולחים' : 'עכשיו כולם שולחים'); T.R.refresh(); }, () => T.toast('לא הצלחתי'));
+    T.menu('מי יכול לשלוח הודעות', [
+      { label: 'כל המשתתפים', ic: 'group', act: () => set(false) },
+      { label: 'רק מנהלי הקבוצה', ic: 'crown', act: () => set(true) }
+    ]);
+  };
 
   T.A.giAdd = () => {
     const g = T.D.group(T.R.cur().p.id);

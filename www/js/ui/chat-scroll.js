@@ -67,6 +67,17 @@
       if (mode === 'free') { box.scrollTop = was; button(); } else settle();
     },
 
+    /** Opens the chat at one message (from the search), marked for a moment. */
+    goTo: (k) => {
+      const m = box && T.$('.msg[data-k="' + k + '"]', box);
+      if (!m) return false;
+      mode = 'free';
+      box.scrollTop = Math.max(0, m.offsetTop - box.offsetTop - box.clientHeight / 3);
+      m.classList.add('hl');
+      button();
+      return true;
+    },
+
     /** These messages were here before: they don't count on the button. */
     old: (keys) => keys.forEach((k) => { seen[k] = true; }),
     settle

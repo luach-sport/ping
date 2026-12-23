@@ -56,6 +56,17 @@
   // ---------- statuses ----------
   D.statusSeen = (k) => !!T.prefs.get('st.' + k, false);
   D.markStatusSeen = (k) => T.prefs.set('st.' + k, true);
+  /** Forgets "seen" marks of statuses that are gone (24 hours), so the phone's storage doesn't keep growing. */
+  D.tidySeen = () => {
+    if (!D.view || !D.view.statuses) return;
+    const live = {};
+    D.view.statuses.forEach((s) => s.items.forEach((i) => { live['ping.st.' + i.k] = true; }));
+    try {
+      const gone = [];
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('ping.st.') === 0 && !live[k]) gone.push(k); }
+      gone.forEach((k) => localStorage.removeItem(k));
+    } catch (e) { /* blocked */ }
+  };
   D.myStatuses = () => { if (!D.view) return []; const s = D.view.statuses.filter((x) => x.a === D.view.me)[0]; return s ? s.items : []; };
   D.otherStatuses = () => (D.view ? D.view.statuses.filter((x) => x.a !== D.view.me) : []);
   D.newStatuses = () => D.otherStatuses().filter((s) => s.items.some((i) => !D.statusSeen(i.k))).length;

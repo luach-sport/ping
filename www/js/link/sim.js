@@ -29,7 +29,7 @@
   person(shimon, 'שמעון רוזן', 'שיעור א', 'חזן בשבתות', 7200e3, '#6B3F8C');
 
   const msg = (chat, a, x, ago, extra) => {
-    const m = Object.assign({ k: a + ':' + (S.seq++), chat, a, t: now - ago, x, img: false, del: false, got: false, read: false }, extra || {});
+    const m = Object.assign({ k: a + ':' + (S.seq++), chat, a, t: now - ago, r: now - ago, x, img: false, del: false, got: false, read: false }, extra || {});
     S.msgs.push(m);
     return m;
   };
@@ -47,12 +47,17 @@
   msg(g1, me, 'אני בפנים 👍', 5300e3);
   msg(g1, shimon, 'גם אני, ליד החלון. @יוסי כהן תביא את הגמרא?', 1500e3, { mn: [me] });
   msg(g2, rav, 'תזכורת: התורנות השבוע של שיעור ג', 86400e3 + 4000e3);
+  // a message that was written long ago but came only now (it went through phones): in its place, and still new
+  const late = msg(g1, avi, 'כתבתי את זה מוקדם, אבל זה הגיע רק עכשיו', 5320e3);
+  late.r = now - 60e3;
+  const pl = msg(g1, moshe, '📊 מתי חזרה?', 1400e3, { pq: 'מתי חוזרים על הסוגיה?', po: ['אחרי מנחה', 'אחרי מעריב', 'מחר בבוקר'], pm: false });
+  pl.votes = [{ u: shimon, c: [0] }, { u: avi, c: [0] }, { u: david, c: [1] }];
   msg(moshe, moshe, 'אתה בא לסדר א\' היום?', 1800e3);
   msg(moshe, me, 'כן בעזרת השם, אחרי ארוחת בוקר', 1700e3, { got: true, read: true });
   msg(moshe, moshe, 'מעולה, אני שומר לך מקום', 600e3);
   msg(avi, me, 'תודה על הספר!', 86400e3, { got: true });
   S.readAt.main = now - 1000e3; S.readAt[g1] = now - 5350e3; S.readAt[moshe] = now - 1750e3; S.readAt[g2] = now;
-  const st = (a, x, ago, bg, img) => { const k = a + ':st' + (S.seq++); S.statuses.push({ a, k, t: now - ago, x, bg: bg || 0, img: !!img }); if (img) S.images[k] = 'pic'; };
+  const st = (a, x, ago, bg, img) => { const k = a + ':st' + (S.seq++); S.statuses.push({ a, k, t: now - ago, x, bg: bg || 0, img: !!img, likers: a === moshe ? [shimon, david] : [] }); if (img) S.images[k] = 'pic'; };
   st(moshe, 'בהצלחה לכולם במבחן! 📚', 3600e3, 1);
   st(moshe, 'הבוקר בבית המדרש', 1800e3, 0, true);
   st(shimon, 'מחר אני חזן בשחרית, מי שרוצה ניגון מיוחד שיגיד', 7200e3, 3);
@@ -89,7 +94,7 @@
   const row = (cid, extra) => {
     const list = S.msgs.filter((m) => chatOf(m) === cid);
     const last = list[list.length - 1];
-    const fresh = list.filter((m) => m.a !== me && m.t > (S.readAt[cid] || 0));
+    const fresh = list.filter((m) => m.a !== me && !m.del && (m.r || m.t) > (S.readAt[cid] || 0));
     const r = Object.assign({ id: cid, n: '', unread: fresh.length, at: fresh.some((m) => (m.mn || []).indexOf(me) >= 0), t: 0 }, extra || {});
     if (last) Object.assign(r, { t: last.t, from: last.a, mine: last.a === me, x: last.x, img: last.img, del: last.del, got: last.got, read: last.read });
     return r;
@@ -108,12 +113,15 @@
           S.groups.forEach((g) => { if (g.m.indexOf(me) >= 0) chats.push(row(g.id, { group: true, n: g.n, created: g.created })); });
           [moshe, avi, david, shimon, rav].forEach((p) => { if (S.msgs.some((x) => chatOf(x) === p)) chats.push(row(p)); });
           const sts = {};
-          S.statuses.forEach((s) => { (sts[s.a] = sts[s.a] || []).push(Object.assign({ k: s.k, t: s.t, x: s.x, img: s.img, bg: s.bg }, s.a === me ? { views: s.views || [] } : {})); });
+          S.statuses.forEach((s) => {
+            const lk = (s.likers || []).length;
+            (sts[s.a] = sts[s.a] || []).push(Object.assign({ k: s.k, t: s.t, x: s.x, img: s.img, bg: s.bg, lk, liked: (s.likers || []).indexOf(me) >= 0 }, s.a === me ? { views: s.views || [], likers: T.copy(s.likers || []) } : {}));
+          });
           return { me, admin, amAdmin: me === admin, banned: false, backupAt: S.backupAt || 0, netName: 'ישיבת אור התורה', people: T.copy(S.people), chats,
             extra: { board: S.board, minyans: S.minyans.map((m) => Object.assign({}, m, { in: m.joined.indexOf(me) >= 0, left: Math.max(0, m.need - m.joined.length), mine: m.a === me })) },
             groups: T.copy(S.groups.filter((g) => g.m.indexOf(me) >= 0)), statuses: Object.keys(sts).map((k) => ({ a: k, items: sts[k] })), count: S.msgs.length };
         }
-        case 'chat': return { items: T.copy(S.msgs.filter((x) => chatOf(x) === a.chat).map((x) => Object.assign({ mine: x.a === me }, x, x.del ? { x: '', img: false } : {}))) };
+        case 'chat': return { items: T.copy(S.msgs.filter((x) => chatOf(x) === a.chat).sort((p, q) => p.t - q.t).map((x) => Object.assign({ mine: x.a === me, nw: x.a !== me && (x.r || x.t) > (S.readAt[a.chat] || 0) }, x, x.del ? { x: '', img: false } : {}))) };
         case 'image': {
           const v = S.images[a.k];
           return { data: !v ? '' : v === 'pic' ? picture() : v.indexOf('face:') === 0 ? picture(v.slice(5)) : v };
@@ -157,6 +165,16 @@
         case 'edit': S.msgs.forEach((x) => { if (x.k === a.k) { x.x = a.x; x.ed = true; } }); changed(); return state();
         case 'takeChat': return { chat: '' };
         case 'statusSeen': return {};
+        case 'like': S.statuses.forEach((x) => { if (x.k === a.k) { x.likers = (x.likers || []).filter((u) => u !== me); if (a.on) x.likers.push(me); } }); changed(); return state();
+        case 'poll': { const m = msg(a.chat, me, '📊 ' + a.x, 0, { pq: a.x, po: a.po, pm: !!a.pm }); m.t = m.r = Date.now(); m.votes = []; changed(); return state(); }
+        case 'vote': S.msgs.forEach((x) => { if (x.k === a.k) { x.votes = (x.votes || []).filter((v) => v.u !== me); if (a.c.length) x.votes.push({ u: me, c: a.c }); } }); changed(); return state();
+        case 'groupPhoto': S.groups.forEach((g) => { if (g.id === a.g) { g.ph = a.photo ? 'gph' + (S.seq++) : ''; if (a.photo) S.images[g.ph] = a.photo; } }); changed(); return state();
+        case 'groupRules': S.groups.forEach((g) => { if (g.id === a.g) g.w = a.only ? 'ad' : ''; }); changed(); return state();
+        case 'saveImage': return { ok: true };
+        case 'search': { const q = (a.q || '').trim().toLowerCase(); if (q.length < 2) return { items: [] };
+          return { items: T.copy(S.msgs.filter((x) => !x.del && (x.x || '').toLowerCase().indexOf(q) >= 0).sort((p, r) => r.t - p.t).map((x) => ({ k: x.k, chat: chatOf(x), a: x.a, t: x.t, x: x.x }))) }; }
+        case 'mute': S.muted = a.chats; return {};
+        case 'takeShared': { const r = S.shared || { img: '', x: '', wait: false }; S.shared = null; return r; }
         case 'minyan': S.minyans.push({ k: me + ':m' + (S.seq++), a: me, t: Date.now(), tf: a.tf, pl: a.pl, w: a.w, need: a.need, x: a.x, joined: [] }); changed(); return state();
         case 'joinMinyan': S.minyans.forEach((m) => { if (m.k === a.k) { m.joined = m.joined.filter((u) => u !== me); if (a.on) m.joined.push(me); } }); changed(); return state();
         case 'board': S.board = { t: Date.now(), s: a.s }; changed(); return state();

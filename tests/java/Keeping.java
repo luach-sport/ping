@@ -121,17 +121,36 @@ final class Keeping {
         while (!same(neu, b) && meetings++ < 20) meet(neu, b);
         check(same(neu, b) && meetings < 10, "אחרי כמה מפגשים קצרים הכל הגיע (" + meetings + ")");
 
-        // a full phone
+        // a full phone: many people (each under the cap of one person)
         Store full = new Store(b.node.net);
         Env model = b.node.post("מלא", null);
-        for (int i = 1; i <= Keep.MAX_ITEMS + 500; i++) {
-            Env e = Env.fromLine(model.line(), null);
-            e.s = i;
-            e.t = now - (Keep.MAX_ITEMS + 500 - i) * 1000L;
-            full.add(e, true);
+        int people = 8, each = (Keep.MAX_ITEMS + 500) / people;
+        for (int j = 0; j < people; j++) {
+            String who = String.format("%032x", j + 1);
+            for (int i = 1; i <= each; i++) {
+                Env e = Env.fromLine(model.line(), null);
+                e.a = who;
+                e.s = i;
+                e.t = now - ((long) (each - i) * people + j) * 1000L;
+                full.add(e, true);
+            }
         }
         full.tidy(now);
-        check(full.count() == Keep.MAX_ITEMS && full.get(model.a, 500) == null && full.get(model.a, 501) != null, "טלפון מלא מוחק את הישנות ביותר קודם");
+        check(full.count() == Keep.MAX_ITEMS && full.get(String.format("%032x", 1), 62) == null && full.get(String.format("%032x", 1), each) != null, "טלפון מלא מוחק את הישנות ביותר קודם");
+
+        // one person who writes thousands (a changed app) can't push everyone else out
+        Store flood = new Store(b.node.net);
+        Env other = b.node.post("של מישהו אחר", null);
+        flood.add(Env.fromLine(other.line(), null), true);
+        for (int i = 1; i <= Keep.PER_PERSON + 3000; i++) {
+            Env e = Env.fromLine(model.line(), null);
+            e.a = String.format("%032x", 99);
+            e.s = i;
+            e.t = now - (Keep.PER_PERSON + 3000 - i) * 1000L;
+            flood.add(e, true);
+        }
+        flood.tidy(now);
+        check(flood.get(other.a, other.s) != null && flood.count() == Keep.PER_PERSON + 1, "מי שמציף: נשמרות רק " + Keep.PER_PERSON + " האחרונות שלו, ומה שכתבו אחרים נשאר");
 
         check(Net.of(code).key.length == 32 && java.util.Arrays.equals(Net.saved(code, U.b64(Net.of(code).key)).tag, Net.of(code).tag), "המפתח של הרשת נשמר בטלפון ולא מחושב כל פעם");
         long t0 = System.nanoTime();

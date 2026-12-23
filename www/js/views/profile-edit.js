@@ -21,7 +21,7 @@
     }
   };
   T.A.pephoto = () => {
-    const items = [{ label: 'בחירת תמונה', ic: 'camera', act: () => T.pickImage(true).then((p) => {
+    const items = [{ label: 'בחירת תמונה', ic: 'camera', act: () => T.pickFrom(true).then((p) => {
       if (!p) return;
       photo = p.b64;
       const el = T.$('#pe-pic .pic');

@@ -14,7 +14,7 @@
   T.picView = (p, size) => {
     p = p || {};
     if (!p.ph) return T.pic(p, size);
-    return T.pic(p, size).replace('<span class="pic', '<span data-act="viewPhoto" data-ph="' + T.esc(p.ph) + '" data-n="' + T.esc(p.n || '') + '" class="pic tappable')
+    return T.pic(p, size).replace('<span class="pic', '<span data-act="viewPhoto" data-ph="' + T.esc(p.ph) + '" data-n="' + T.esc(p.n || '') + '"' + (size === 'xl' ? ' tabindex="0"' : '') + ' class="pic tappable')
       .replace(' data-ph="' + T.esc(p.ph) + '" aria-hidden="true"', ' aria-label="תמונת הפרופיל"');
   };
   T.A.viewPhoto = (el) => {
@@ -24,7 +24,11 @@
   /** The picture of a chat: the yeshiva's icon, a group icon, or the person. */
   T.chatPic = (id, size) => {
     if (id === 'main') return '<span class="pic' + (size ? ' ' + size : '') + '" style="background:#1F4E8C url(icon.png) center/cover" aria-hidden="true"></span>';
-    if (id.indexOf('g:') === 0) return '<span class="pic' + (size ? ' ' + size : '') + '" style="background-color:' + T.color(id) + '" aria-hidden="true">' + T.ic('group') + '</span>';
+    if (id.indexOf('g:') === 0) {
+      const g = T.D.group(id), ph = g && g.ph;
+      if (ph && size === 'xl') return '<span data-act="viewPhoto" data-ph="' + T.esc(ph) + '" data-n="' + T.esc(g.n || '') + '" tabindex="0" class="pic xl tappable" style="background-color:' + T.color(id) + '" aria-label="תמונת הקבוצה">' + T.ic('group') + '</span>';
+      return '<span class="pic' + (size ? ' ' + size : '') + '" style="background-color:' + T.color(id) + '"' + (ph ? ' data-ph="' + T.esc(ph) + '"' : '') + ' aria-hidden="true">' + T.ic('group') + '</span>';
+    }
     return (size === 'xl' ? T.picView : T.pic)(T.D.person(id), size);
   };
 

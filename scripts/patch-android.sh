@@ -36,6 +36,20 @@ fi
 # 4) The background service and the restart after the phone turns on
 perl -0pi -e 's|</application>|        <service android:name=".MeshService" android:exported="false" android:foregroundServiceType="connectedDevice" />\n        <receiver android:name=".NotifReceiver" android:exported="false" />\n        <receiver android:name=".Nap" android:exported="false" />\n        <receiver android:name=".BootReceiver" android:exported="true">\n            <intent-filter>\n                <action android:name="android.intent.action.BOOT_COMPLETED" />\n                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />\n            </intent-filter>\n        </receiver>\n    </application>|' "$MAN"
 
+# Sharing a picture (or text) from the gallery or another app into Ping
+SHARE='            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>'
+SHARE="$SHARE" perl -0pi -e 's|(<activity\b[^>]*android:name="\.MainActivity"[^>]*>)|$1\n$ENV{SHARE}|' "$MAN"
+grep -q 'android.intent.action.SEND' "$MAN" || { echo "share filter missing"; exit 1; }
+
 # Keypad phones: the screen keeps its size when the keyboard opens, so the bottom bar doesn't jump
 perl -0pi -e 's|(<activity\b[^>]*android:name="\.MainActivity")|$1 android:windowSoftInputMode="adjustResize"|' "$MAN"
 
@@ -53,6 +67,7 @@ PERMS='    <uses-permission android:name="android.permission.BLUETOOTH" android:
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />

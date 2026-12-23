@@ -38,16 +38,17 @@
       if (T.D.state && T.D.state.restoring) return T.netBar() + T.restoringPanel();
       let html = T.updBanner() + T.netBar() + T.backupHint();
       if (v && v.banned) html += '<div class="banner" style="margin:8px">מנהל הרשת חסם את החשבון הזה. אפשר לקרוא, אבל לא לשלוח.</div>';
-      html += '<div class="wa-list list-pad">' + T.D.chats().map((c) => {
+      html += T.search.box() + '<div id="chat-main"' + (T.search.active() ? ' hidden' : '') + '><div class="wa-list list-pad">' + T.D.chats().map((c) => {
         const group = !!c.group || !!c.main;
         return '<button class="wa-row' + (c.unread ? ' unread' : '') + '" data-act="openChat" data-id="' + T.esc(c.id) + '" data-k="c' + T.esc(c.id) + '">' +
-          (c.id === 'main' || c.id.indexOf('g:') === 0 ? T.chatPic(c.id) : T.picView(T.D.person(c.id))) + '<span class="body"><span class="line1"><span class="name"><bdi>' + T.esc(T.D.chatTitle(c.id)) + '</bdi></span><span class="time">' + T.esc(T.chatTime(c.t)) + '</span></span>' +
+          (c.id === 'main' || c.id.indexOf('g:') === 0 ? T.chatPic(c.id) : T.picOrRing(T.D.person(c.id))) + '<span class="body"><span class="line1"><span class="name"><bdi>' + T.esc(T.D.chatTitle(c.id)) + '</bdi></span><span class="time">' + T.esc(T.chatTime(c.t)) + '</span></span>' +
           '<span class="line2"><span class="prev">' + T.preview(c, group) + '</span>' +
-          (T.chatList.pinned(c.id) ? T.ic('pin', 'pin') : '') + (c.at && c.unread ? '<span class="count" title="תייגו אותך">@</span>' : '') + (c.unread ? '<span class="count">' + (c.unread > 99 ? '99+' : c.unread) + '</span>' : '') + '</span></span></button>';
-      }).join('') + '</div>';
+          (T.chatList.muted(c.id) ? T.ic('mute', 'pin') : '') + (T.chatList.pinned(c.id) ? T.ic('pin', 'pin') : '') + (c.at && c.unread ? '<span class="count" title="תייגו אותך">@</span>' : '') + (c.unread ? '<span class="count">' + (c.unread > 99 ? '99+' : c.unread) + '</span>' : '') + '</span></span></button>';
+      }).join('') + '</div></div>';
       if (!(v && v.banned)) html += '<button class="fab" data-act="go" data-v="contacts" data-p=\'{"pick":true}\' aria-label="צ\'אט חדש">' + T.ic('chat') + '</button>';
       return html;
-    }
+    },
+    mount: (root) => T.search.mount(root)
   };
   T.A.openChat = (el) => T.R.go('chat', { id: el.getAttribute('data-id') });
 })();

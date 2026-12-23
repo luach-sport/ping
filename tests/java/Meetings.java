@@ -88,18 +88,21 @@ final class Meetings {
         a.node.profile("א", ""); b.node.profile("ב", "");
         PingTests.meet(a, b, 400);
         Env[] m = new Env[3];
-        for (int i = 0; i < 3; i++) m[i] = a.node.dm(b.node.id(), "הודעה " + i, null);
+        for (int i = 0; i < 2; i++) m[i] = a.node.dm(b.node.id(), "הודעה " + i, null);
         PingTests.meet(a, b, 400);
-        b.node.markRead(a.node.id(), m[1].t);
+        b.node.markRead(a.node.id(), System.currentTimeMillis()); // saw what got here until now
+        Thread.sleep(5);
+        m[2] = a.node.dm(b.node.id(), "הודעה 2", null);
+        PingTests.meet(a, b, 400);
         int before = b.node.store.max(b.node.id());
         b.node.receipts();
         b.node.readReceipts();
         PingTests.check(b.node.store.max(b.node.id()) == before + 2 && b.node.receipts() == null, "אישורים של כמה הודעות יוצאים יחד, פעם אחת");
         PingTests.meet(a, b, 400);
         JSONObject first = PingTests.find(a.node.chat(b.node.id(), 50), m[0].key()), last = PingTests.find(a.node.chat(b.node.id(), 50), m[2].key());
-        PingTests.check(first.getBoolean("read") && last.getBoolean("got") && (m[2].t == m[1].t || !last.getBoolean("read")), "כחול רק על מה שנקרא באמת");
+        PingTests.check(first.getBoolean("read") && last.getBoolean("got") && !last.getBoolean("read"), "כחול רק על מה שנקרא באמת");
         b.node.markRead(a.node.id(), System.currentTimeMillis() + 1000);
-        PingTests.check(m[2].t == m[1].t || b.node.readReceipts() != null, "ומה שנקרא אחר כך מקבל אישור משלו");
+        PingTests.check(b.node.readReceipts() != null, "ומה שנקרא אחר כך מקבל אישור משלו");
         PingTests.check(b.node.readReceipts() == null, "אישור קריאה לא נשלח פעמיים");
     }
 

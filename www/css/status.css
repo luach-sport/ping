@@ -39,3 +39,23 @@
 .viewer-st .st-reply input { flex: 1; min-width: 0; border: 0; border-radius: 99px; padding: 10px 14px; font: inherit; background: rgba(255, 255, 255, 0.92); color: #111; }
 .viewer-st .st-reply button { width: 42px; height: 42px; border-radius: 50%; border: 0; background: #2E7D5B; color: #fff; display: grid; place-items: center; }
 .viewer-st .st-reply button .i { width: 20px; height: 20px; }
+
+/* segmented ring: one piece per status */
+.sring { position: relative; display: inline-flex; flex: none; padding: 3.5px; border-radius: 50%; }
+.sring svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; fill: none; stroke-width: 2.6; stroke-linecap: round; }
+.sring svg .new { stroke: var(--ring); }
+.sring svg .old { stroke: var(--ring-seen); }
+.sring.mine svg .new { stroke: var(--primary); }
+.sring .pic { width: 44px; height: 44px; }
+.sring .pic.s { width: 33px; height: 33px; }
+.ring-tap { display: inline-flex; flex: none; border-radius: 50%; cursor: pointer; }
+.wa-row .ring-tap .pic { width: 42px; height: 42px; }
+.viewer-st .st-reply .em-btn { background: rgba(255, 255, 255, 0.18); }
+.viewer-st .st-reply .like { background: rgba(255, 255, 255, 0.18); position: relative; }
+.viewer-st .st-reply .like.on { background: #fff; color: #E0245E; }
+.viewer-st .st-reply .like.on .i { fill: #E0245E; }
+.viewer-st .st-reply .like small { position: absolute; top: -4px; left: -4px; min-width: 18px; height: 18px; border-radius: 9px; background: #E0245E; color: #fff; font-size: 0.7em; line-height: 18px; padding: 0 4px; }
+.viewer-st .st-reply .like.pop { animation: heartpop 0.35s ease; }
+@keyframes heartpop { 50% { transform: scale(1.3); } }
+.viewer-st #st-em { background: var(--surface); }
+.viewer-st #st-em .emoji-grid { max-height: 30vh; }
