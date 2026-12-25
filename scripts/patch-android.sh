@@ -36,6 +36,13 @@ fi
 # 4) The background service and the restart after the phone turns on
 perl -0pi -e 's|</application>|        <service android:name=".MeshService" android:exported="false" android:foregroundServiceType="connectedDevice" />\n        <receiver android:name=".NotifReceiver" android:exported="false" />\n        <receiver android:name=".Nap" android:exported="false" />\n        <receiver android:name=".BootReceiver" android:exported="true">\n            <intent-filter>\n                <action android:name="android.intent.action.BOOT_COMPLETED" />\n                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />\n            </intent-filter>\n        </receiver>\n    </application>|' "$MAN"
 
+# Ping's files (the private key) never leave the phone in an Android/Google backup or a USB copy.
+# The account backup is Ping's own, locked with a password (Backup.java).
+perl -0pi -e 's|android:allowBackup="true"|android:allowBackup="false"|' "$MAN"
+grep -q 'android:allowBackup' "$MAN" || perl -0pi -e 's|<application\b|<application android:allowBackup="false"|' "$MAN"
+perl -0pi -e 's|(<application\b)(?![^>]*fullBackupContent)|$1 android:fullBackupContent="false"|' "$MAN"
+grep -q 'android:allowBackup="false"' "$MAN" || { echo "backup still allowed"; exit 1; }
+
 # Sharing a picture (or text) from the gallery or another app into Ping
 SHARE='            <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -68,6 +75,7 @@ PERMS='    <uses-permission android:name="android.permission.BLUETOOTH" android:
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />

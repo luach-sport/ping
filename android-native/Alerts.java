@@ -100,6 +100,7 @@ final class Alerts {
             JSONObject x = node.decode(e);
             if (x == null) continue;
             String text = x.optString("x");
+            if (text.isEmpty()) text = Node.kindOf(x);
             if (text.isEmpty() && x.optBoolean("img")) text = "📷 תמונה";
             if (text.length() > 140) text = text.substring(0, 140) + "…";
             boolean mention = node.mentionsMe(x);
@@ -129,6 +130,7 @@ final class Alerts {
         if (chat == null) return;
         JSONObject t = node.decode(target);
         String what = t == null ? "" : t.optString("x");
+        if (what.isEmpty()) what = Node.kindOf(t);
         if (what.isEmpty() && t != null && t.optBoolean("img")) what = "📷 תמונה";
         if (what.length() > 60) what = what.substring(0, 60) + "…";
         String line = node.nameOf(e.a) + " הגיב " + x.optString("e") + (what.isEmpty() ? "" : " על: " + what);

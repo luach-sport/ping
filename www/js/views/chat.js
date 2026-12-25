@@ -29,7 +29,26 @@
   const quoteHtml = (q) => q.st
     ? '<span class="quote st"><b>' + T.esc(q.a === T.D.view.me ? 'הסטטוס שלך' : 'הסטטוס של ' + T.D.name(q.a)) + '</b><span dir="auto">' + T.esc((q.img ? '📷 ' : '') + (q.x || (q.img ? 'תמונה' : ''))) + '</span>' +
       (q.img ? '' : '<i style="background:' + T.ST_COLORS[(q.bg || 0) % T.ST_COLORS.length] + '"></i>') + '</span>'
-    : '<span class="quote"><b>' + T.esc(T.D.name(q.a)) + '</b><span dir="auto">' + T.esc((q.img ? '📷 ' : '') + (q.x || (q.img ? 'תמונה' : ''))) + '</span></span>';
+    : '<span class="quote" data-act="toQuote" data-q="' + T.esc(q.k || '') + '"><b>' + T.esc(T.D.name(q.a)) + '</b><span dir="auto">' + T.esc((q.img ? '📷 ' : '') + (q.x || (q.img ? 'תמונה' : ''))) + '</span></span>';
+
+  /** A tap on the quote goes to the message it quotes (a tap on my text opens the usual menu). */
+  T.A.toQuote = (el) => {
+    if (T.justSwiped()) return;
+    const k = el.getAttribute('data-q');
+    if (!k || !T.chatScroll.goTo(k)) T.toast('ההודעה המקורית כבר לא שמורה בטלפון');
+  };
+
+  /** A long message shows its start, with "קרא עוד" (opened ones stay open). */
+  const LONG = 600, open = {};
+  const isLong = (m) => !open[m.k] && m.x && (m.x.length > LONG || m.x.split('\n').length > 14);
+  T.A.readMore = (el) => {
+    const k = el.getAttribute('data-k');
+    open[k] = true;
+    const b = el.closest('.msg'), m = T.chatItem(k);
+    const t = b && T.$('.txt', b);
+    if (t && m) { t.classList.remove('long'); t.innerHTML = textHtml(m); }
+    el.remove();
+  };
 
   /** The emoji under a message: each one with how many, mine marked. A tap adds the same one (or takes mine back);
       holding one shows who reacted (also "מי הגיב" in the message's menu, for keypad phones). */
@@ -49,6 +68,13 @@
   };
 
   /** The text of a message, with "@name" of tagged people highlighted (me more strongly). */
+  /** The start of a long text: about 400 letters or 9 lines, ending at a word. */
+  const cut = (x) => {
+    let t = x.split('\n').slice(0, 9).join('\n');
+    if (t.length > 400) t = t.slice(0, 400);
+    const sp = t.lastIndexOf(' ');
+    return sp > 300 ? t.slice(0, sp) : t;
+  };
   const textHtml = (m) => {
     let h = T.esc(m.x);
     (m.mn || []).forEach((uid) => {
@@ -74,8 +100,10 @@
       const who = isGroup && !m.mine && first ? '<span class="who" style="color:' + T.color(m.a) + '"><bdi>' + T.esc(T.D.name(m.a)) + '</bdi></span>' : '';
       const meta = '<span class="meta">' + (m.ed && !m.del ? 'נערכה · ' : '') + T.clock(m.t) + (m.mine && !isGroup && !m.del ? ' ' + T.ticks(m) : '') + '</span>';
       const body = m.del ? '<span class="deleted">🚫 ' + (m.mine ? 'מחקת את ההודעה' : 'ההודעה נמחקה') + '</span>'
-        : (m.q ? quoteHtml(m.q) : '') + (m.img ? T.imgSlot(m.k) : '') + (m.po ? T.pollHtml(m) : m.x ? '<span class="txt" dir="auto">' + textHtml(m) + '</span>' : '');
-      html += '<div class="msg ' + (m.mine ? 'out' : 'in') + (first ? ' first' : '') + (m.rx && m.rx.length && !m.del ? ' has-rx' : '') + '" tabindex="0" data-act="msgMenu" data-k="' + T.esc(m.k) + '">' + who + body + meta + (m.del ? '' : reactHtml(m)) + '</div>';
+        : m.once ? T.onceHtml(m) : m.sk ? (m.fw ? '<span class="fw">' + T.ic('forward') + 'הועברה</span>' : '') + T.stickerHtml(m.sk)
+        : (m.fw ? '<span class="fw">' + T.ic('forward') + 'הועברה</span>' : '') + (m.q ? quoteHtml(m.q) : '') + (m.vo ? T.voiceHtml(m) : '') + (m.img ? T.imgSlot(m.k) : '') + (m.po ? T.pollHtml(m) : m.x ? (isLong(m) ? '<span class="txt long" dir="auto">' + textHtml(Object.assign({}, m, { x: cut(m.x) })) + '…</span><button class="read-more" data-act="readMore" data-k="' + T.esc(m.k) + '">קרא עוד</button>'
+          : '<span class="txt" dir="auto">' + textHtml(m) + '</span>') : '');
+      html += '<div class="msg ' + (m.mine ? 'out' : 'in') + (first ? ' first' : '') + (m.sk && !m.del ? ' stk' : '') + (m.pin ? ' pinned' : '') + (m.rx && m.rx.length && !m.del ? ' has-rx' : '') + '" tabindex="0" data-act="msgMenu" data-k="' + T.esc(m.k) + '">' + who + body + meta + (m.del ? '' : reactHtml(m)) + '</div>';
       prev = m;
     });
     return html;
@@ -95,7 +123,7 @@
     if (T.R.cur().p.id !== id) return;
     const gone = T.chatList.cleared(id); // deleted from this phone: only what came after
     items = ((r && r.items) || []).filter((m) => !gone || (m.r || m.t) > gone);
-    const s = JSON.stringify(items.map((m) => [m.k, m.got, m.read, m.del, m.x, m.rx, m.votes]));
+    const s = JSON.stringify(items.map((m) => [m.k, m.got, m.read, m.del, m.x, m.rx, m.votes, m.pin, m.opened]));
     const box = T.$('#msgs');
     if (!box) return;
     if (s !== sig || toBottom) {
@@ -103,6 +131,7 @@
       if (opened) findLine();
       T.chatScroll.draw(bubbles(id), toBottom);
       T.loadImages(box);
+      T.pinBar(id, items);
       const at = T.R.cur().p.at;
       if (opened && at && !T.chatScroll.goTo(at)) T.toast('ההודעה כבר לא שמורה בטלפון');
     }
@@ -131,10 +160,10 @@
     header: (p) => '<button class="chat-top" data-act="chatInfo">' + T.chatPic(p.id, 's') + '<span class="t"><b><bdi>' + T.esc(T.D.chatTitle(p.id)) + '</bdi></b><span>' + T.esc(T.chatSub(p.id)) + '</span></span></button>',
     render: (p) => {
       sig = ''; pic = null; quote = null;
-      return '<div class="chat-wrap"><div class="msgs-wrap"><div class="msgs" id="msgs"></div>' + T.chatScroll.html + '</div><div id="mention"></div><div id="reply"></div>' +
+      return '<div class="chat-wrap"><div id="pin-bar"></div><div class="msgs-wrap"><div class="msgs" id="msgs"></div>' + T.chatScroll.html + '</div><div id="mention"></div><div id="reply"></div>' +
         (canWrite(p.id) ? '<div id="emoji-panel" hidden></div><div class="bar"><div class="field-pill"><button class="ib" data-act="chatEmoji" aria-label="אימוג\'י">' + T.ic('smile') + '</button>' +
           '<textarea id="chat-text" rows="1" maxlength="2000" placeholder="הודעה"></textarea>' +
-          '<button class="ib" data-act="chatPic" aria-label="תמונה">' + T.ic('camera') + '</button></div>' +
+          '<button class="ib" data-act="chatPic" aria-label="צירוף">' + T.ic('camera') + '</button><button class="ib" data-act="voiceStart" aria-label="הודעה קולית">' + T.ic('mic') + '</button></div>' +
           '<button class="go" data-act="chatSend" aria-label="שליחה">' + T.ic('send') + '</button></div>'
           : '<div class="bar-note">' + (T.D.view && T.D.view.banned ? 'החשבון חסום, אי אפשר לשלוח' : onlyAdmins(p.id) ? 'רק מנהלי הקבוצה שולחים הודעות' : 'אתה כבר לא בקבוצה הזאת') + '</div>') + '</div>';
     },
@@ -145,11 +174,16 @@
       T.chatScroll.open(root, fresh > 0);
       load(p.id, false, true);
       const ta = T.$('#chat-text', root);
-      if (ta) ta.addEventListener('input', () => {
-        ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px';
-        T.chatScroll.settle();
-        mentionCheck(p.id, ta);
-      });
+      if (ta) {
+        const d = T.draft.get(p.id); // what I started writing here last time
+        if (d) { ta.value = d; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; }
+        ta.addEventListener('input', () => {
+          ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px';
+          T.chatScroll.settle();
+          mentionCheck(p.id, ta);
+          if (!editing) T.draft.set(p.id, ta.value);
+        });
+      }
       swipe(T.$('#msgs', root));
     },
     refresh: (root, p) => load(p.id, false)
@@ -245,7 +279,7 @@
     const panel = T.$('#emoji-panel');
     if (!panel) return;
     if (!panel.hidden) { panel.hidden = true; T.chatScroll.settle(); return; }
-    panel.innerHTML = T.emojiGrid('chatEm');
+    panel.innerHTML = T.emojiGrid('chatEm', T.canWriteIn(T.R.cur().p.id) ? 'chatSticker' : '');
     panel.hidden = false;
     T.chatScroll.settle();
     const first = T.$('.em', panel);
@@ -275,7 +309,15 @@
 
   T.A.chatPic = () => {
     const id = T.R.cur().p.id, got = (p) => { if (p) { pic = p; replyBox(); } };
-    if (id.indexOf('g:') !== 0) { T.pickFrom().then(got); return; }
+    if (id !== 'main' && id.indexOf('g:') !== 0) { // private: a picture that opens once too
+      T.menu('צירוף', [
+        { label: 'צילום במצלמה', ic: 'camera', act: () => T.pickImage(false, true).then(got) },
+        { label: 'בחירה מהגלריה', ic: 'image', act: () => T.pickImage(false, false).then(got) },
+        { label: 'תמונה חד-פעמית', ic: 'fire', act: () => T.onceNew(id) }
+      ]);
+      return;
+    }
+    if (id === 'main') { T.pickFrom().then(got); return; }
     T.menu('צירוף', [ // in a group: a poll too
       { label: 'צילום במצלמה', ic: 'camera', act: () => T.pickImage(false, true).then(got) },
       { label: 'בחירה מהגלריה', ic: 'image', act: () => T.pickImage(false, false).then(got) },
@@ -313,10 +355,12 @@
     if (!x && !pic) return;
     el.disabled = true;
     const mn = tagged.filter((t) => x.indexOf('@' + t.n) >= 0).map((t) => t.id).filter((v, i, a) => a.indexOf(v) === i);
-    const call = editing ? T.N.call('edit', { k: editing.k, x }) : T.N.call('send', { chat: id, x, i: pic ? pic.b64 : '', q: quote ? quote.k : '', mn });
+    const call = editing ? T.N.call('edit', { k: editing.k, x }) : pic && pic.gif ? T.N.call('gif', { chat: id, i: pic.b64, x })
+      : T.N.call('send', { chat: id, x, i: pic ? pic.b64 : '', q: quote ? quote.k : '', mn });
     call.then(() => {
       el.disabled = false;
       ta.value = ''; ta.style.height = 'auto';
+      T.draft.set(id, '');
       pic = null; quote = null; editing = null; tagged = []; replyBox(); mentionBox(null);
       const ep = T.$('#emoji-panel'); if (ep) ep.hidden = true;
       fresh = 0; lineAt = '';

@@ -18,7 +18,8 @@ import org.json.JSONObject;
     @Permission(alias = "bt", strings = { "android.permission.BLUETOOTH_SCAN", "android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_ADVERTISE" }),
     @Permission(alias = "location", strings = { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }),
     @Permission(alias = "notifications", strings = { "android.permission.POST_NOTIFICATIONS" }),
-    @Permission(alias = "storage", strings = { "android.permission.WRITE_EXTERNAL_STORAGE" })
+    @Permission(alias = "storage", strings = { "android.permission.WRITE_EXTERNAL_STORAGE" }),
+    @Permission(alias = "mic", strings = { "android.permission.RECORD_AUDIO" })
 })
 public class MeshPlugin extends Plugin {
     private Mesh mesh;
@@ -181,6 +182,58 @@ public class MeshPlugin extends Plugin {
             call.resolve(r);
         } catch (Exception e) { fail(call, e); }
     }
+
+    @PluginMethod public void forward(PluginCall call) { act(call, () -> mesh.node.forward(call.getString("chat", ""), call.getString("x", ""), call.getString("i", null))); }
+    @PluginMethod public void sticker(PluginCall call) { act(call, () -> mesh.node.sticker(call.getString("chat", ""), call.getString("id", ""))); }
+    @PluginMethod public void gif(PluginCall call) { act(call, () -> mesh.node.gif(call.getString("chat", ""), call.getString("i", ""), call.getString("x", ""))); }
+    @PluginMethod public void once(PluginCall call) { act(call, () -> mesh.node.once(call.getString("chat", ""), call.getString("i", ""))); }
+    @PluginMethod public void pin(PluginCall call) { act(call, () -> mesh.node.pin(call.getString("chat", ""), call.getString("k", ""))); }
+
+    @PluginMethod public void openedOnce(PluginCall call) {
+        try { mesh.openedOnce(call.getString("k", "")); call.resolve(); } catch (Exception e) { fail(call, e); }
+    }
+
+    /** The screen can't be photographed while a picture that opens once is shown. */
+    @PluginMethod public void secure(PluginCall call) {
+        final boolean on = call.getBoolean("on", false);
+        getActivity().runOnUiThread(() -> {
+            if (on) getActivity().getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+            else getActivity().getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        });
+        call.resolve();
+    }
+
+    // ---------- voice messages ----------
+    private final Voice voice = new Voice();
+
+    @PluginMethod public void voiceStart(PluginCall call) {
+        if (getPermissionState("mic") != com.getcapacitor.PermissionState.GRANTED) { requestPermissionForAlias("mic", call, "voiceGo"); return; }
+        voiceGo(call);
+    }
+
+    @PermissionCallback
+    private void voiceGo(PluginCall call) {
+        if (getPermissionState("mic") != com.getcapacitor.PermissionState.GRANTED) { call.reject("no mic"); return; }
+        try { voice.start(getContext()); call.resolve(); } catch (Exception e) { voice.cancel(); fail(call, e); }
+    }
+
+    /** Stops; send = true sends it to the chat. Resolves {sent, s}. */
+    @PluginMethod public void voiceStop(PluginCall call) {
+        Object[] v = voice.stop();
+        JSObject r = new JSObject();
+        if (v == null || !call.getBoolean("send", true)) { r.put("sent", false); call.resolve(r); return; }
+        try {
+            mesh.node.voice(call.getString("chat", ""), (String) v[0], (Integer) v[1]);
+            mesh.changed();
+            r.put("sent", true);
+            r.put("s", v[1]);
+            call.resolve(r);
+        } catch (Exception e) { fail(call, e); }
+    }
+
+    @PluginMethod public void voiceFwd(PluginCall call) { act(call, () -> mesh.node.voice(call.getString("chat", ""), call.getString("i", ""), call.getInt("s", 1))); }
+
+    @PluginMethod public void voiceCancel(PluginCall call) { voice.cancel(); call.resolve(); }
 
     @PluginMethod public void like(PluginCall call) { act(call, () -> mesh.node.like(call.getString("k", ""), call.getBoolean("on", true))); }
 

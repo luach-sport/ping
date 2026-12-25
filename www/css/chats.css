@@ -109,3 +109,4 @@
 #search-res mark { background: var(--gold-soft); color: inherit; border-radius: 3px; padding: 0 1px; }
 .msg.hl { animation: hl 1.8s ease; }
 @keyframes hl { 0%, 60% { box-shadow: 0 0 0 3px var(--gold); } 100% { box-shadow: none; } }
+.wa-row .prev .draft { color: var(--green); font-weight: 700; }

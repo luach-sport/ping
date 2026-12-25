@@ -33,26 +33,30 @@
   }, true);
 
   const cells = (act, list) => list.map((e) => '<button class="em" data-act="' + act + '" data-e="' + e + '">' + e + '</button>').join('');
-  const body = (act, tab) => {
+  const body = (act, tab, box) => {
+    if (tab === 's') return T.stickerGrid(box ? box.getAttribute('data-sk') : '');
     const list = tab === 'r' ? recent() : group(+tab)[2];
     return list.length ? cells(act, list) : '<p class="small muted em-none">עוד לא בחרת אימוג\'י</p>';
   };
 
-  /** The panel: group tabs and a grid of buttons that call `act` with data-e. */
-  T.emojiGrid = (act) => {
+  /** The panel: group tabs and a grid of buttons that call `act` with data-e. stickerAct: also Ping's stickers (in a chat). */
+  T.emojiGrid = (act, stickerAct) => {
     const start = recent().length ? 'r' : '0';
-    let tabs = '<button class="em-tab' + (start === 'r' ? ' on' : '') + '" data-act="emTab" data-t="r" aria-label="אחרונים">🕘</button>';
+    let tabs = (stickerAct ? '<button class="em-tab" data-act="emTab" data-t="s" aria-label="מדבקות">🐧</button>' : '') +
+      '<button class="em-tab' + (start === 'r' ? ' on' : '') + '" data-act="emTab" data-t="r" aria-label="אחרונים">🕘</button>';
     for (let i = 0; i < T.EMOJI_GROUPS.length; i++) {
       tabs += '<button class="em-tab' + (start === String(i) ? ' on' : '') + '" data-act="emTab" data-t="' + i + '" aria-label="' + T.esc(T.EMOJI_GROUPS[i][0]) + '">' + T.EMOJI_GROUPS[i][1] + '</button>';
     }
-    return '<div class="emoji-box" data-for="' + act + '"><div class="em-tabs">' + tabs + '</div><div class="emoji-grid">' + body(act, start) + '</div></div>';
+    return '<div class="emoji-box" data-for="' + act + '" data-sk="' + (stickerAct || '') + '"><div class="em-tabs">' + tabs + '</div><div class="emoji-grid">' + body(act, start) + '</div></div>';
   };
   T.A.emTab = (el) => {
     const box = el.closest('.emoji-box');
     if (!box) return;
     T.$$('.em-tab', box).forEach((b) => b.classList.toggle('on', b === el));
     const grid = T.$('.emoji-grid', box);
-    grid.innerHTML = body(box.getAttribute('data-for'), el.getAttribute('data-t'));
+    const t = el.getAttribute('data-t');
+    grid.classList.toggle('stickers', t === 's');
+    grid.innerHTML = body(box.getAttribute('data-for'), t, box);
     grid.scrollTop = 0;
   };
 

@@ -47,6 +47,9 @@
   msg(g1, me, 'אני בפנים 👍', 5300e3);
   msg(g1, shimon, 'גם אני, ליד החלון. @יוסי כהן תביא את הגמרא?', 1500e3, { mn: [me] });
   msg(g2, rav, 'תזכורת: התורנות השבוע של שיעור ג', 86400e3 + 4000e3);
+  msg(g1, shimon, '', 3600e3, { sk: 'penguin-yes' });
+  msg(g1, avi, 'סיכום השיעור של היום, למי שפספס: ' + 'הגמרא מביאה שתי שיטות בעניין, והראשונים נחלקו איך לפסוק. '.repeat(14), 3500e3);
+  const pinned = msg(g1, moshe, 'תזכורת: מבחן על הפרק ביום חמישי אחרי מנחה', 4000e3); pinned.pin = true;
   // a message that was written long ago but came only now (it went through phones): in its place, and still new
   const late = msg(g1, avi, 'כתבתי את זה מוקדם, אבל זה הגיע רק עכשיו', 5320e3);
   late.r = now - 60e3;
@@ -55,6 +58,8 @@
   msg(moshe, moshe, 'אתה בא לסדר א\' היום?', 1800e3);
   msg(moshe, me, 'כן בעזרת השם, אחרי ארוחת בוקר', 1700e3, { got: true, read: true });
   msg(moshe, moshe, 'מעולה, אני שומר לך מקום', 600e3);
+  const vo = msg(moshe, moshe, '', 500e3, { vo: 14 }); S.images[vo.k] = 'voice';
+  const on = msg(moshe, moshe, '', 400e3, { once: true }); S.images[on.k] = 'pic';
   msg(avi, me, 'תודה על הספר!', 86400e3, { got: true });
   S.readAt.main = now - 1000e3; S.readAt[g1] = now - 5350e3; S.readAt[moshe] = now - 1750e3; S.readAt[g2] = now;
   const st = (a, x, ago, bg, img) => { const k = a + ':st' + (S.seq++); S.statuses.push({ a, k, t: now - ago, x, bg: bg || 0, img: !!img, likers: a === moshe ? [shimon, david] : [] }); if (img) S.images[k] = 'pic'; };
@@ -171,6 +176,18 @@
         case 'groupPhoto': S.groups.forEach((g) => { if (g.id === a.g) { g.ph = a.photo ? 'gph' + (S.seq++) : ''; if (a.photo) S.images[g.ph] = a.photo; } }); changed(); return state();
         case 'groupRules': S.groups.forEach((g) => { if (g.id === a.g) g.w = a.only ? 'ad' : ''; }); changed(); return state();
         case 'saveImage': return { ok: true };
+        case 'forward': { const m = msg(a.chat, me, a.x || '', 0, { fw: true }); m.t = m.r = Date.now(); if (a.i) { m.img = true; S.images[m.k] = a.i; } changed(); return state(); }
+        case 'sticker': { const m = msg(a.chat, me, '', 0, { sk: a.id }); m.t = m.r = Date.now(); changed(); return state(); }
+        case 'gif': { const m = msg(a.chat, me, a.x || '', 0, { gif: true, img: true }); m.t = m.r = Date.now(); S.images[m.k] = a.i; changed(); return state(); }
+        case 'once': { const m = msg(a.chat, me, '', 0, { once: true }); m.t = m.r = Date.now(); S.images[m.k] = a.i; changed(); return state(); }
+        case 'openedOnce': S.msgs.forEach((x) => { if (x.k === a.k) { x.opened = true; delete S.images[x.k]; } }); changed(); return {};
+        case 'secure': S.secure = a.on; return {};
+        case 'pin': S.msgs.forEach((x) => { if (chatOf(x) === a.chat) x.pin = x.k === a.k; }); changed(); return state();
+        case 'voiceStart': S.recAt = Date.now(); return {};
+        case 'voiceStop': { const sec = Math.max(1, Math.round((Date.now() - (S.recAt || 0)) / 1000)); if (!a.send || sec < 1) return { sent: false };
+          const m = msg(a.chat, me, '', 0, { vo: sec }); m.t = m.r = Date.now(); S.images[m.k] = 'voice'; changed(); return { sent: true, s: sec }; }
+        case 'voiceFwd': { const m = msg(a.chat, me, '', 0, { vo: a.s, fw: true }); m.t = m.r = Date.now(); S.images[m.k] = a.i; changed(); return state(); }
+        case 'voiceCancel': S.recAt = 0; return {};
         case 'search': { const q = (a.q || '').trim().toLowerCase(); if (q.length < 2) return { items: [] };
           return { items: T.copy(S.msgs.filter((x) => !x.del && (x.x || '').toLowerCase().indexOf(q) >= 0).sort((p, r) => r.t - p.t).map((x) => ({ k: x.k, chat: chatOf(x), a: x.a, t: x.t, x: x.x }))) }; }
         case 'mute': S.muted = a.chats; return {};

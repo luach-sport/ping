@@ -351,6 +351,7 @@ public class PingTests {
         Meetings.run(code);
         Restoring.run(code);
         Seventeen.run(code);
+        Eighteen.run(code);
 
         // ---------- a new version of the app passing from phone to phone ----------
         java.io.File tmp = java.nio.file.Files.createTempDirectory("ping-upd").toFile();

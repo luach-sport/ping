@@ -101,6 +101,8 @@ final class Mesh {
         try {
             JSONObject r = new JSONObject(prefs.getString("readAt", "{}"));
             for (Iterator<String> it = r.keys(); it.hasNext(); ) { String k = it.next(); n.readAt.put(k, r.getLong(k)); }
+            org.json.JSONArray once = new org.json.JSONArray(prefs.getString("once", "[]"));
+            for (int i = 0; i < once.length(); i++) n.onceOpened.add(once.optString(i));
             JSONObject s = new JSONObject(prefs.getString("seenAt", "{}"));
             for (Iterator<String> it = s.keys(); it.hasNext(); ) { String k = it.next(); n.seenAt.put(k, s.getLong(k)); }
         } catch (Exception ignored) { }
@@ -236,7 +238,7 @@ final class Mesh {
             Backup.goOn(n.store, k);
             Node again = new Node(k, n.net, n.store);
             restoring = null;
-            prefs.edit().remove("restore").remove("readAt").remove("seenAt").apply();
+            prefs.edit().remove("restore").remove("readAt").remove("seenAt").remove("once").apply();
             attach(again);
             again.allRead(System.currentTimeMillis());
             saveRead();
@@ -266,7 +268,7 @@ final class Mesh {
         log = null;
         keys = null;
         restoring = null;
-        prefs.edit().remove("readAt").remove("seenAt").remove("restore").apply();
+        prefs.edit().remove("readAt").remove("seenAt").remove("once").remove("restore").apply();
         new PicFiles(new File(dir, "pics")).clear();
         File[] fs = dir.listFiles();
         if (fs != null) for (File f : fs) f.delete();
@@ -286,6 +288,11 @@ final class Mesh {
         changed();
     }
 
+    /** A picture that opens once was opened: erase it here and remember. */
+    void openedOnce(String key) throws Exception {
+        if (node != null && node.openedOnce(key)) { saveRead(); rewrite(node.store); changed(); }
+    }
+
     /** Chats with no notifications (a tag still comes through). */
     void setMuted(java.util.List<String> chats) {
         prefs.edit().putString("muted", new org.json.JSONArray(chats).toString()).apply();
@@ -302,7 +309,7 @@ final class Mesh {
     private void saveRead() throws Exception {
         JSONObject r = new JSONObject();
         for (Map.Entry<String, Long> e : node.seenAt.entrySet()) r.put(e.getKey(), e.getValue());
-        prefs.edit().putString("seenAt", r.toString()).apply();
+        prefs.edit().putString("seenAt", r.toString()).putString("once", new org.json.JSONArray(node.onceOpened).toString()).apply();
     }
 
     void setRunning(boolean on) {

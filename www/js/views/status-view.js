@@ -1,4 +1,5 @@
-/* Watching statuses full screen: bars on top, 5 seconds each, tap left for the next and right for the previous. */
+/* Watching statuses full screen: bars on top, 5 seconds each, tap left for the next and right for the previous.
+   Newest first, also from one person to the next. A long text gets smaller, and if it still doesn't fit: "עוד". */
 (function () {
   'use strict';
   const T = window.T;
@@ -8,10 +9,12 @@
   T.ST_COLORS = ['#1F4E8C', '#2E7D5B', '#8C3B1F', '#6B3F8C', '#B5651D', '#1F7A8C', '#8C1F4E', '#3B3B3B'];
 
   const itemsOf = (a) => {
-    if (a === T.D.view.me) return T.D.myStatuses();
+    if (a === T.D.view.me) return T.D.myStatuses().slice().reverse();
     const s = T.D.otherStatuses().filter((x) => x.a === a)[0];
-    return s ? s.items : [];
+    return s ? s.items.slice().reverse() : [];
   };
+  /** Text size by length, so a long status fits a small screen. */
+  const size = (x) => { const n = (x || '').length + ((x || '').split('\n').length - 1) * 30; return n > 500 ? ' xs' : n > 260 ? ' s' : n > 110 ? ' m' : ''; };
 
   const show = () => {
     clearTimeout(timer);
@@ -21,13 +24,13 @@
     const mine = a === T.D.view.me;
     if (!mine && watched.indexOf(it.k) < 0) watched.push(it.k);
     const views = mine ? (it.views || []) : null;
-    const stage = it.img ? '<img id="st-img" alt="">' : '<div class="txt" dir="auto">' + T.esc(it.x) + '</div>';
+    const stage = it.img ? '<img id="st-img" alt="">' : '<div class="txt' + size(it.x) + '" dir="auto">' + T.esc(it.x) + '</div>';
     T.$('#layer').innerHTML = '<div class="viewer-st" style="background:' + (it.img ? '#000' : T.ST_COLORS[it.bg % T.ST_COLORS.length]) + '">' +
       '<div class="bars">' + items.map((x, i) => '<span class="' + (i < ii ? 'done' : i === ii ? 'now' : '') + '"><i></i></span>').join('') + '</div>' +
       '<div class="head"><button data-act="stClose" aria-label="סגירה">' + T.ic('back') + '</button>' + T.picView(T.D.person(a), 's') +
       '<span class="t"><b><bdi>' + T.esc(mine ? 'הסטטוס שלי' : T.D.name(a)) + '</bdi></b><span>' + T.esc(T.ago(it.t)) + '</span></span>' +
       '<button data-act="stPause" id="st-pause" aria-label="עצירה">' + T.ic('pause') + '</button>' +
-      '<button data-act="stSave" aria-label="שמירה בגלריה">' + T.ic('download') + '</button>' +
+      '<button data-act="stMore" aria-label="עוד פעולות">' + T.ic('more') + '</button>' +
       (mine ? '<button data-act="stDel" aria-label="מחיקה">' + T.ic('trash') + '</button>' : '') + '</div>' +
       '<div class="stage">' + stage + '<button class="tap prev" data-act="stPrev" aria-label="הקודם"></button><button class="tap next" data-act="stNext" aria-label="הבא"></button></div>' +
       (it.img && it.x ? '<div class="cap" dir="auto">' + T.esc(it.x) + '</div>' : '') +
@@ -39,6 +42,12 @@
         '<button data-act="stSend" aria-label="שליחת תשובה">' + T.ic('send') + '</button></div>' : '') + '</div>';
     T.loadPhotos(T.$('#layer'));
     if (it.img) T.D.image(it.k).then((u) => { const im = T.$('#st-img'); if (im && u) im.src = u; });
+    // still too long for this screen: cut it, with "עוד" that opens all of it
+    T.$$('#layer .stage .txt, #layer .cap').forEach((el) => {
+      if (el.scrollHeight <= el.clientHeight + 4 && !(el.classList.contains('cap') && el.scrollHeight > 110)) return;
+      el.classList.add('cut');
+      el.insertAdjacentHTML('afterend', '<button class="st-more" data-act="stAll">עוד ▾</button>');
+    });
     paused = false; left = SHOW; run();
     hooks();
     if (document.documentElement.classList.contains('kbd')) { const b = T.$('#layer .tap.next'); if (b) b.focus(); }
@@ -108,9 +117,28 @@
     show();
   };
 
-  /** Who watched my status, newest first. */
+  /** A panel over the status (the status waits under it, and closing goes back to it). */
+  const panel = (html) => {
+    pause();
+    const v = T.$('#layer .viewer-st');
+    if (!v) return;
+    const old = T.$('.st-panel', v); if (old) old.remove();
+    v.insertAdjacentHTML('beforeend', '<div class="st-panel">' + html + '<button class="btn plain" data-act="stPanelClose">סגירה</button></div>');
+    T.loadPhotos(v);
+    const b = T.$('.st-panel .btn, .st-panel button', v); if (b && document.documentElement.classList.contains('kbd')) b.focus();
+  };
+  T.A.stPanelClose = () => { const p = T.$('#layer .st-panel'); if (p) p.remove(); resume(); };
+  T.A.stAll = () => { const it = itemsOf(order[ai])[ii]; if (it) panel('<div class="st-alltext" dir="auto">' + T.esc(it.x) + '</div>'); };
+  T.A.stMore = () => {
+    const it = itemsOf(order[ai])[ii];
+    if (!it) return;
+    panel('<h2>פעולות</h2>' + (it.x ? '<button class="menu-item" data-act="stCopy">' + T.ic('copy') + 'העתקת הטקסט</button>' : '') +
+      '<button class="menu-item" data-act="stSave">' + T.ic('download') + 'שמירה בגלריה</button>');
+  };
+  T.A.stCopy = () => { const it = itemsOf(order[ai])[ii]; if (it) T.copyText(it.x); T.A.stPanelClose(); };
+
+  /** Who watched my status, newest first (over the status: closing goes back to it). */
   T.A.stViews = () => {
-    clearTimeout(timer);
     const it = itemsOf(order[ai])[ii];
     const likers = it.likers || [], vs = (it.views || []).slice().sort((x, y) => y.t - x.t);
     likers.forEach((u) => { if (!vs.some((v) => v.u === u)) vs.unshift({ u, t: 0 }); }); // a heart came before the "watched"
@@ -118,9 +146,7 @@
       '<span class="body"><span class="name"><bdi>' + T.esc(T.D.name(v.u)) + '</bdi></span><span class="sub">' + T.esc(v.t ? T.ago(v.t) : '') + '</span></span>' +
       (likers.indexOf(v.u) >= 0 ? '<span class="react-big" aria-label="שלח לב">❤️</span>' : '') + '</div>').join('')
       : '<p class="small muted">עוד אף אחד לא צפה. צפיות מגיעות בבלוטות\' כמו הודעות, אז הן יכולות להגיע באיחור.</p>';
-    T.sheet('<h2>' + T.ic('eye') + ' ' + (vs.length ? T.plural(vs.length, 'צפייה אחת', 'צפיות') : 'צפיות') + (likers.length ? ' · ❤️ ' + likers.length : '') + '</h2><div class="wa-list" style="max-height:55vh;overflow-y:auto;border-radius:12px">' + list + '</div>' +
-      '<button class="btn plain" data-act="sheetNo">סגירה</button>');
-    T.A.sheetNo = () => T.closeSheet();
+    panel('<h2>' + T.ic('eye') + ' ' + (vs.length ? T.plural(vs.length, 'צפייה אחת', 'צפיות') : 'צפיות') + (likers.length ? ' · ❤️ ' + likers.length : '') + '</h2><div class="wa-list" style="max-height:55vh;overflow-y:auto;border-radius:12px">' + list + '</div>');
   };
 
   /** ❤️ on the status (again = take it back). Shows at once; the owner gets it over Bluetooth like a message. */
@@ -150,9 +176,15 @@
     T.insertAt(ans, el.getAttribute('data-e'));
   };
   T.A.stSave = () => {
-    clearTimeout(timer);
     const a = order[ai], it = itemsOf(a)[ii];
-    if (it) T.saveStatus(it, a);
+    if (!it) return;
+    panel('<h2>שמירת הסטטוס בגלריה</h2><button class="menu-item" data-act="stSaveAs" data-full="0">' + T.ic('image') + (it.img ? 'רק התמונה' : 'רק הטקסט על הרקע') + '</button>' +
+      '<button class="menu-item" data-act="stSaveAs" data-full="1">' + T.ic('user') + 'עם השם, השעה והכיתוב</button>');
+  };
+  T.A.stSaveAs = (el) => {
+    const a = order[ai], it = itemsOf(a)[ii];
+    T.A.stPanelClose();
+    if (it) T.statusImage(it, a, el.getAttribute('data-full') === '1').then((b64) => T.saveImage({ b64, name: 'status' }));
   };
 
   T.A.stNext = () => { if (!wasHold()) next(); };

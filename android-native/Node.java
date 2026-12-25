@@ -17,6 +17,10 @@ import org.json.JSONObject;
  */
 final class Node {
     static final int MAX_TEXT = 2000, MAX_IMAGE_B64 = 110_000, MAX_PHOTO_B64 = 40_000;
+    /** A voice message (up to a minute) or a GIF: a bit more than a picture, still one envelope. */
+    static final int MAX_MEDIA_B64 = 150_000;
+    /** Pictures that open once that I already opened (their content is gone from this phone). */
+    final Set<String> onceOpened = new HashSet<>();
     static final long STATUS_LIFE = 24L * 3600 * 1000;
     static final String MAIN = "main";
 
@@ -117,6 +121,83 @@ final class Node {
     }
 
     Env send(String chat, String text, String img, String quote) throws Exception { return send(chat, text, img, quote, null); }
+
+    /** A message moved on from another chat: marked "הועברה". */
+    Env forward(String chat, String text, String img) throws Exception {
+        checkCanSend(chat);
+        return writeInChat(chat, "post", "dm", "gm", content(text, img, MAX_IMAGE_B64).put("fw", true));
+    }
+
+    /** A sticker from the pack inside the app: only its name goes over Bluetooth. */
+    Env sticker(String chat, String id) throws Exception {
+        if (id == null || !id.matches("[a-z0-9-]{1,24}")) throw new IllegalStateException("bad sticker");
+        checkCanSend(chat);
+        return writeInChat(chat, "post", "dm", "gm", new JSONObject().put("x", "").put("sk", id));
+    }
+
+    /** A voice message: AAC (m4a) in Base64, up to a minute. */
+    Env voice(String chat, String audio, int seconds) throws Exception {
+        if (audio == null || audio.isEmpty() || audio.length() > MAX_MEDIA_B64) throw new IllegalStateException("voice too big");
+        checkCanSend(chat);
+        return writeInChat(chat, "post", "dm", "gm", new JSONObject().put("x", "").put("i", audio).put("vo", Math.max(1, Math.min(seconds, 60))));
+    }
+
+    /** A moving GIF, as it is (small ones only). */
+    Env gif(String chat, String gif, String caption) throws Exception {
+        if (gif == null || gif.isEmpty() || gif.length() > MAX_MEDIA_B64) throw new IllegalStateException("gif too big");
+        checkCanSend(chat);
+        return writeInChat(chat, "post", "dm", "gm", new JSONObject().put("x", clip(caption, MAX_TEXT)).put("i", gif).put("gif", true));
+    }
+
+    /** A picture that opens once, only in a private chat. */
+    Env once(String chat, String img) throws Exception {
+        if (MAIN.equals(chat) || chat == null || chat.startsWith("g:")) throw new IllegalStateException("private only");
+        if (img == null || img.isEmpty() || img.length() > MAX_IMAGE_B64) throw new IllegalStateException("bad picture");
+        return writeInChat(chat, "post", "dm", "gm", new JSONObject().put("x", "").put("i", img).put("once", true));
+    }
+
+    /** I opened a picture that opens once: its content is erased from this phone, and it shows "נפתחה". */
+    synchronized boolean openedOnce(String key) {
+        Env e = byKey(key);
+        JSONObject c = e == null ? null : decode(e);
+        if (e == null || !"dm".equals(e.y) || !keys.id.equals(e.o) || (c != null && !c.optBoolean("once")) || (c == null && !e.cut)) return false;
+        onceOpened.add(key);
+        store.erase(key);
+        return true;
+    }
+
+    /** Pins a message on top of its chat ("" = unpin): the admins in a group or in the yeshiva's chat, both people in a private one. */
+    Env pin(String chat, String key) throws Exception {
+        if (!mayPin(keys.id, chat)) throw new IllegalStateException("not allowed");
+        if (key != null && !key.isEmpty()) {
+            Env t = byKey(key);
+            if (t == null || !chat.equals(chatOf(t))) throw new IllegalStateException("not in this chat");
+        }
+        return writeInChat(chat, "pin", "pin", "pin", new JSONObject().put("r", key == null ? "" : key));
+    }
+
+    private boolean mayPin(String who, String chat) {
+        if (MAIN.equals(chat)) return who.equals(store.adminId());
+        if (chat.startsWith("g:")) { Group g = groups().get(chat.substring(2)); return g != null && g.admins.contains(who); }
+        return true; // a private chat: either of the two (only they can open it)
+    }
+
+    /** What a message without text is, for the chats list and notifications ("" = a plain picture or text). */
+    static String kindOf(JSONObject c) {
+        if (c == null) return "";
+        if (c.has("sk")) return "🐧 מדבקה";
+        if (c.optInt("vo") > 0) return "🎤 הודעה קולית (" + c.optInt("vo") + " שניות)";
+        if (c.optBoolean("once")) return "📷 תמונה חד-פעמית";
+        if (c.optBoolean("gif")) return "GIF";
+        return "";
+    }
+
+    /** The chat of any envelope written into one (by its "o"): pins and the like. */
+    private String chatByTo(Env e) {
+        if (e.o == null || e.o.isEmpty()) return MAIN;
+        if (e.o.startsWith("g") && e.o.indexOf(':') > 0) return "g:" + e.o.substring(1, e.o.indexOf(':'));
+        return e.a.equals(keys.id) ? e.o : keys.id.equals(e.o) ? e.a : null;
+    }
 
     /** Writes into a chat with the chat's own lock: everyone, the two people, or the group's current key. */
     private Env writeInChat(String chat, String mainType, String dmType, String gmType, JSONObject c) throws Exception {
@@ -816,8 +897,10 @@ final class Node {
         JSONObject c = decode(e);
         boolean del = deleted.contains(e.key());
         String x = c == null ? "" : lastEdits.containsKey(e.key()) ? lastEdits.get(e.key()) : c.optString("x");
+        if (c != null && x.isEmpty()) x = kindOf(c);
+        if (onceOpened.contains(e.key())) x = "📷 תמונה חד-פעמית";
         return r.put("t", place(e)).put("from", e.a).put("mine", e.a.equals(keys.id)).put("del", del)
-            .put("x", del ? "" : x).put("img", !del && c != null && c.optBoolean("img"))
+            .put("x", del ? "" : x).put("img", !del && c != null && c.optBoolean("img") && kindOf(c).isEmpty())
             .put("got", got.contains(e.key())).put("read", read.contains(e.key()));
     }
 
@@ -854,6 +937,8 @@ final class Node {
         Set<String> deleted = new HashSet<>(), got = new HashSet<>(), read = new HashSet<>();
         Map<String, Map<String, Object[]>> reactions = new HashMap<>(); // message → person → [emoji, time]
         Map<String, Map<String, Object[]>> votes = new HashMap<>(); // poll → person → [answers, time]
+        String pinned = "";
+        long pinAt = 0;
         List<Env> msgs = new ArrayList<>();
         for (Env e : store.all()) {
             if ("del".equals(e.y)) {
@@ -874,6 +959,12 @@ final class Node {
                 if (byPerson == null) { byPerson = new HashMap<>(); reactions.put(r, byPerson); }
                 Object[] was = byPerson.get(e.a);
                 if (was == null || (Long) was[1] <= e.t) byPerson.put(e.a, new Object[] { c.optString("e"), e.t });
+            } else if ("pin".equals(e.y)) {
+                if (!chat.equals(chatByTo(e)) || !mayPin(e.a, chat) || e.t < pinAt) continue;
+                JSONObject c = decode(e);
+                if (c == null) continue;
+                pinAt = e.t;
+                pinned = c.optString("r");
             } else if ("vt".equals(e.y)) {
                 JSONObject c = decode(e);
                 String r = c == null ? "" : c.optString("r");
@@ -892,14 +983,22 @@ final class Node {
             Env e = msgs.get(i);
             if (store.isBanned(e.a) && !iAmAdmin) continue;
             JSONObject c = decode(e);
-            boolean del = deleted.contains(e.key());
-            if (c == null && !del) continue;
+            boolean del = deleted.contains(e.key()), opened = onceOpened.contains(e.key());
+            if (c == null && !del && !opened) continue;
             JSONObject m = new JSONObject().put("k", e.key()).put("a", e.a).put("t", e.t).put("r", arrived(e)).put("mine", e.a.equals(keys.id)).put("del", del)
                 .put("nw", !e.a.equals(keys.id) && isNew(e, chat))
                 .put("ban", store.isBanned(e.a)).put("got", got.contains(e.key())).put("read", read.contains(e.key()));
+            if (e.key().equals(pinned)) m.put("pin", true);
+            if (opened) { out.put(m.put("once", true).put("opened", true).put("x", "").put("img", false)); continue; }
             if (!del && c != null) {
                 m.put("x", ed.containsKey(e.key()) ? ed.get(e.key()) : c.optString("x")).put("img", c.optBoolean("img")).put("ed", ed.containsKey(e.key()));
                 if (c.has("mn")) m.put("mn", c.optJSONArray("mn"));
+                if (c.optBoolean("fw")) m.put("fw", true);
+                String sk = c.optString("sk", "");
+                if (sk.matches("[a-z0-9-]{1,24}")) m.put("sk", sk);
+                if (c.optBoolean("img") && c.optInt("vo") > 0) m.put("vo", Math.min(60, c.optInt("vo"))).put("img", false);
+                if (c.optBoolean("img") && c.optBoolean("gif")) m.put("gif", true);
+                if (c.optBoolean("img") && c.optBoolean("once") && "dm".equals(e.y)) m.put("once", true).put("img", false);
                 if (c.optJSONArray("po") != null) {
                     JSONArray po0 = c.optJSONArray("po"), po = new JSONArray();
                     for (int j = 0; j < po0.length() && j < 10; j++) po.put(clip(po0.optString(j), 80)); // a changed app can't make the screen heavy

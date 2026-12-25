@@ -46,6 +46,8 @@
     img.src = dataUrl;
   });
 
+  T.GIF_MAX = 80 * 1024;
+
   /** Opens the phone's picture chooser (camera = take a picture now). Resolves {b64, url} or null. */
   T.pickImage = (asPhoto, camera) => new Promise((resolve) => {
     const inp = document.createElement('input');
@@ -59,6 +61,15 @@
       document.body.removeChild(inp);
       if (!f) { resolve(null); return; }
       const r = new FileReader();
+      // a small GIF goes as it is (it keeps moving); a big one becomes a still picture
+      if (!asPhoto && f.type === 'image/gif') {
+        if (f.size <= T.GIF_MAX) {
+          r.onload = () => resolve({ b64: String(r.result).split('base64,')[1], url: r.result, gif: true });
+          r.readAsDataURL(f);
+          return;
+        }
+        T.toast('ה-GIF גדול מדי לבלוטות\' (עד 80KB), הוא יישלח כתמונה רגילה');
+      }
       r.onload = () => {
         const img = new Image();
         img.onload = () => {

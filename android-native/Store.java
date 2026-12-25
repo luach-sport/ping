@@ -183,6 +183,16 @@ final class Store {
         }
     }
 
+    /** Erases what one envelope says (it stays as a line in its chain): a picture that opens once, after it was opened. */
+    synchronized boolean erase(String key) {
+        Env t = byKey(key);
+        if (t == null || t.cut) return false;
+        t.erase();
+        dirty = true;
+        rev++;
+        return true;
+    }
+
     /** Throws one envelope away. */
     synchronized void drop(Env e) {
         Chain c = chains.get(e.a);
