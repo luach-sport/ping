@@ -5,16 +5,20 @@
 
   const mine = (m) => { const v = (m.votes || []).filter((x) => x.u === T.D.view.me)[0]; return v ? v.c : []; };
 
+  /** Before I vote: only the answers (and how many voted). After I vote, or in my own poll: how many chose each one, in percent, like WhatsApp. */
   T.pollHtml = (m) => {
     const votes = m.votes || [], my = mine(m), counts = m.po.map(() => 0);
     votes.forEach((v) => v.c.forEach((i) => { if (i < counts.length) counts[i]++; }));
-    const most = Math.max(1, Math.max.apply(null, counts));
-    const can = T.canReact(T.R.cur().p.id);
-    return '<span class="poll"><b class="pq" dir="auto">' + T.ic('poll') + T.esc(m.pq || '') + '</b><small class="muted">' + (m.pm ? 'אפשר לבחור כמה תשובות' : 'בחירה של תשובה אחת') + '</small>' +
-      m.po.map((o, i) => '<button class="po' + (my.indexOf(i) >= 0 ? ' on' : '') + '"' + (can ? ' data-act="pollVote"' : '') + ' data-k="' + T.esc(m.k) + '" data-i="' + i + '">' +
-        '<span class="box">' + (my.indexOf(i) >= 0 ? T.ic('check') : '') + '</span><span class="ot" dir="auto">' + T.esc(o) + '</span><span class="n">' + counts[i] + '</span>' +
-        '<span class="bar"><i style="width:' + Math.round(counts[i] / most * 100) + '%"></i></span></button>').join('') +
-      '<button class="po-who" data-act="pollWho" data-k="' + T.esc(m.k) + '">' + (votes.length ? T.plural(votes.length, 'הצביע אחד', 'הצביעו') + ' · מי הצביע' : 'עוד אין הצבעות') + '</button></span>';
+    const can = T.canReact(T.R.cur().p.id), show = my.length > 0 || m.mine || !can;
+    const total = votes.length;
+    return '<span class="poll' + (show ? ' shown' : '') + '"><b class="pq" dir="auto">' + T.ic('poll') + T.esc(m.pq || '') + '</b><small class="muted">' + (m.pm ? 'אפשר לבחור כמה תשובות' : 'בחירה של תשובה אחת') + '</small>' +
+      m.po.map((o, i) => {
+        const pc = total ? Math.round(counts[i] / total * 100) : 0;
+        return '<button class="po' + (my.indexOf(i) >= 0 ? ' on' : '') + '"' + (can ? ' data-act="pollVote"' : '') + ' data-k="' + T.esc(m.k) + '" data-i="' + i + '">' +
+          '<span class="box">' + (my.indexOf(i) >= 0 ? T.ic('check') : '') + '</span><span class="ot" dir="auto">' + T.esc(o) + '</span>' +
+          (show ? '<span class="n">' + counts[i] + ' · ' + pc + '%</span><span class="bar"><i style="width:' + pc + '%"></i></span>' : '<span class="n"></span>') + '</button>';
+      }).join('') +
+      '<button class="po-who" data-act="pollWho" data-k="' + T.esc(m.k) + '">' + (total ? T.plural(total, 'הצביע אחד', 'הצביעו') + (show ? ' · מי הצביע ולמה' : ' · הצביעו כדי לראות תוצאות') : 'עוד אין הצבעות') + '</button></span>';
   };
 
   T.A.pollVote = (el) => {
@@ -30,10 +34,11 @@
   T.A.pollWho = (el) => {
     const m = T.chatItem(el.getAttribute('data-k'));
     if (!m) return;
+    if (!mine(m).length && !m.mine && T.canReact(T.R.cur().p.id)) { T.toast('קודם מצביעים, ואז רואים מי הצביע ולמה'); return; }
     const votes = m.votes || [];
     T.sheet('<h2 dir="auto">' + T.esc(m.pq || 'סקר') + '</h2><div style="max-height:58vh;overflow-y:auto">' + m.po.map((o, i) => {
       const who = votes.filter((v) => v.c.indexOf(i) >= 0);
-      return '<div class="wa-head" dir="auto">' + T.esc(o) + ' · ' + who.length + '</div>' + (who.length ? who.map((v) => '<div class="wa-row" style="cursor:default;min-height:48px">' + T.pic(T.D.person(v.u), 's') +
+      return '<div class="wa-head" dir="auto">' + T.esc(o) + ' · ' + who.length + (votes.length ? ' (' + Math.round(who.length / votes.length * 100) + '%)' : '') + '</div>' + (who.length ? who.map((v) => '<div class="wa-row" style="cursor:default;min-height:48px">' + T.pic(T.D.person(v.u), 's') +
         '<span class="body"><span class="name"><bdi>' + T.esc(v.u === T.D.view.me ? 'אתה' : T.D.name(v.u)) + '</bdi></span></span></div>').join('') : '<p class="small muted" style="padding:0 12px">אף אחד</p>');
     }).join('') + '</div><button class="btn plain" data-act="sheetNo">סגירה</button>');
     T.loadPhotos(T.$('#layer'));

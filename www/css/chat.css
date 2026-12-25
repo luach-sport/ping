@@ -106,8 +106,8 @@
 .po.on .box { background: var(--green); border-color: var(--green); color: #fff; }
 .po .box .i { width: 14px; height: 14px; }
 .po .n { font-size: 0.85em; color: var(--muted); }
-.po .bar { grid-column: 2 / 4; height: 6px; border-radius: 3px; background: rgba(0, 0, 0, 0.08); overflow: hidden; }
-.po .bar i { display: block; height: 100%; background: var(--green); border-radius: 3px; }
+.po .bar { grid-column: 2 / 4; display: flex; direction: rtl; height: 6px; border-radius: 3px; background: rgba(0, 0, 0, 0.08); overflow: hidden; }
+.po .bar i { display: block; height: 6px; background: var(--green); border-radius: 3px; }
 .po:focus { outline: 2px solid var(--primary); border-radius: 8px; }
 .po-who { border: 0; background: none; color: var(--primary-text); font: inherit; font-size: 0.85em; padding: 4px 0 0; border-top: 1px solid var(--line); cursor: pointer; }
 #po-opts { display: flex; flex-direction: column; gap: 6px; }

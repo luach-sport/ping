@@ -313,11 +313,11 @@
       T.menu('צירוף', [
         { label: 'צילום במצלמה', ic: 'camera', act: () => T.pickImage(false, true).then(got) },
         { label: 'בחירה מהגלריה', ic: 'image', act: () => T.pickImage(false, false).then(got) },
-        { label: 'תמונה חד-פעמית', ic: 'fire', act: () => T.onceNew(id) }
+        { label: 'תמונה חד-פעמית', ic: 'fire', act: () => T.onceNew(id) },
+        { label: 'סקר', ic: 'poll', act: () => T.pollNew(id) }
       ]);
       return;
     }
-    if (id === 'main') { T.pickFrom().then(got); return; }
     T.menu('צירוף', [ // in a group: a poll too
       { label: 'צילום במצלמה', ic: 'camera', act: () => T.pickImage(false, true).then(got) },
       { label: 'בחירה מהגלריה', ic: 'image', act: () => T.pickImage(false, false).then(got) },

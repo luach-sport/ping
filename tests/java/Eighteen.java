@@ -12,6 +12,23 @@ final class Eighteen {
         kinds(code);
         pins(code);
         once(code);
+        pollsEverywhere(code);
+    }
+
+    /** A poll in the yeshiva's chat (anyone) and in a private chat, with votes from both sides. */
+    private static void pollsEverywhere(String code) throws Exception {
+        PingTests.Phone a = new PingTests.Phone(Keys.create(), code), b = new PingTests.Phone(Keys.create(), code);
+        a.node.profile("א", ""); b.node.profile("ב", "");
+        PingTests.meet(a, b, 400);
+        Env pm = b.node.poll(Node.MAIN, "מתי שיעור?", java.util.Arrays.asList("בבוקר", "בערב"), false);
+        Env pd = a.node.poll(b.node.id(), "באים?", java.util.Arrays.asList("כן", "לא", "אולי"), true);
+        PingTests.meet(a, b, 400);
+        a.node.vote(pm.key(), java.util.Arrays.asList(1));
+        b.node.vote(pd.key(), java.util.Arrays.asList(0, 2));
+        PingTests.meet(a, b, 400);
+        JSONObject m1 = item(b, Node.MAIN, pm.key()), m2 = item(a, b.node.id(), pd.key());
+        PingTests.check(m1 != null && m1.getJSONArray("votes").length() == 1 && m1.getJSONArray("votes").getJSONObject(0).getJSONArray("c").getInt(0) == 1, "סקר בצ'אט של הישיבה (כל אחד פותח) עם הצבעה");
+        PingTests.check(m2 != null && m2.getJSONArray("votes").getJSONObject(0).getJSONArray("c").length() == 2, "סקר בפרטי, עם כמה תשובות");
     }
 
     private static JSONObject item(PingTests.Phone p, String chat, String k) throws Exception {
