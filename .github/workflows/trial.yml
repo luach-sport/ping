@@ -1,14 +1,15 @@
 name: Trial APK (signed, nothing is published)
 
 # A signed APK of a branch that installs over the published version, to try before it goes out.
-# No release and no website. Its versionCode equals the published one, and phones never pass it on (Trial.java).
+# Nothing is published and the website isn't touched: the APK is kept on the run, and in a draft release that only the
+# repository's owner sees (phones look at the latest published one). Its versionCode equals the published one, and phones never pass it on (Trial.java).
 on:
   push:
     branches: ['v*']
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # only for the draft below
 
 concurrency:
   group: trial-${{ github.ref }}
@@ -68,3 +69,7 @@ jobs:
           name: ping-trial-apk
           path: ping-trial.apk
           retention-days: 14
+      - name: Keep it in a draft (not published, seen only by the owner)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "trial-${GITHUB_RUN_NUMBER}" ping-trial.apk --draft --prerelease --target "$GITHUB_SHA" --title "ניסיון ${GITHUB_RUN_NUMBER}, לא פורסם" --notes "קובץ ניסיון. לא לפרסם."
