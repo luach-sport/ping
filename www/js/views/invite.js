@@ -21,5 +21,5 @@
       return html + '</div>';
     }
   };
-  T.A.shareApp = () => T.N.call('shareApp').then((r) => { if (r && r.ok === false) T.toast('לא הצלחתי לפתוח את השיתוף'); });
+  T.A.shareApp = () => T.N.call('shareApp').then((r) => { if (r && r.ok === false) T.toast('לא הצלחתי לפתוח את השיתוף'); }, (e) => T.toast(T.why(e)));
 })();

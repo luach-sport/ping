@@ -5,7 +5,8 @@
   const T = window.T;
   const SEL = 'button:not([disabled]), input:not([type=hidden]):not([type=file]), textarea, select, [tabindex="0"]';
   const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
-  const scope = () => { const s = T.$('#layer .sheet'); return s || document; };
+  /** What is open on top (a sheet, the picture editor, a status) keeps the arrows inside it. */
+  const scope = () => { const l = T.$('#layer'); return T.$('#layer .sheet') || (l && l.innerHTML ? l : document); };
   const all = () => T.$$(SEL, scope()).filter(visible);
 
   const move = (dir) => {
