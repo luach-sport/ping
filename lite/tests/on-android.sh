@@ -43,22 +43,24 @@ shot 06-arrows
 key 23
 shot 07-pressed 3
 tap() { adb shell input tap "$1" "$2"; }
-key 4
-shot 08-back
+key 20 23 # "to the chats"
+shot 08-chats 3
 tap 168 303; shot 09-info
 tap 120 303; shot 10-status
 tap 72 303; shot 11-people
 tap 24 303; shot 12-settings
 tap 216 303; shot 13-chats
-tap 120 200; shot 14-row 3
-key 20 20
+tap 150 250; shot 14-chat 3
+tap 130 295; sleep 1
 adb shell input text "Shalom"
 shot 15-writing
-key 66
-shot 16-enter 3
-key 4; key 82
-shot 17-menu-key
-key 4 4
+key 20 23 # the arrow to "send", OK
+shot 16-sent 3
+key 4
+shot 17-list
+key 82
+shot 17b-menu-key
+key 4
 adb shell am force-stop $ID
 adb shell am start -W -n $ID/com.luachsport.ping.MainActivity
 shot 18-again 8

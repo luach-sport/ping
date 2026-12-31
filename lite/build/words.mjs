@@ -1,5 +1,6 @@
 // Words that are different in Lite. Each must be found in the regular app's file, or the build stops.
 export const WORDS = {
+  'js/views/chats.js': [['גרסת ניסיון 1.9. לא עוברת לטלפונים אחרים', 'פינג לייט, גרסת ניסיון']],
   'js/views/settings.js': [
     ["row('go', 'share', 'הזמנת חברים', T.D.isAdmin() ? 'שליחת האפליקציה וקוד ההצטרפות' : 'שליחת האפליקציה בבלוטות\\'', { v: 'invite' })", "row('go', 'share', 'הזמנת חברים', T.D.isAdmin() ? 'שליחת לייט וקוד ההצטרפות' : 'שליחת לייט בבלוטות\\'', { v: 'invite' })"],
     ["'בלוטות\\', סוללה, הפעלה אוטומטית'", "'בלוטות\\' והתראת ניסיון'"],
