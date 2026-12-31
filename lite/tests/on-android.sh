@@ -24,7 +24,7 @@ one PingTests 12
 echo "== the app"
 adb install -r "$APK"
 adb logcat -c
-shot() { sleep "${2:-2}"; adb exec-out screencap -p > "$SHOTS/$1.png" 2>/dev/null; [ -s "$SHOTS/$1.png" ] && head -c4 "$SHOTS/$1.png" | grep -q PNG || { adb shell screencap -p /sdcard/s.png; adb pull /sdcard/s.png "$SHOTS/$1.png" >/dev/null; }; }
+shot() { sleep "${2:-2}"; adb exec-out screencap -p > "$SHOTS/$1.png" 2>/dev/null; [ -s "$SHOTS/$1.png" ] && head -c4 "$SHOTS/$1.png" | grep -q PNG || { adb shell screencap -p /data/local/tmp/s.png; adb pull /data/local/tmp/s.png "$SHOTS/$1.png" >/dev/null; }; }
 key() { for k in "$@"; do adb shell input keyevent "$k"; sleep .4; done; }
 adb shell am start -W -n $ID/com.luachsport.ping.MainActivity
 shot 01-welcome 12

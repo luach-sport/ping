@@ -57,7 +57,7 @@ jobs:
           sudo chmod 666 /dev/kvm
           AM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/avdmanager | sort -V | tail -1)"
           export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
-          echo no | "$AM" create avd -n old -k "system-images;android-19;default;x86" --force
+          echo no | "$AM" create avd -n old -k "system-images;android-19;default;x86" -c 128M --force
           printf 'hw.lcd.width=240\nhw.lcd.height=320\nhw.lcd.density=120\nhw.ramSize=1024\nhw.keyboard=yes\nhw.dPad=yes\nvm.heapSize=96\n' >> "$ANDROID_AVD_HOME/old.avd/config.ini"
           "$ANDROID_HOME/emulator/emulator" -avd old -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/emu.log 2>&1 &
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
