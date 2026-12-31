@@ -2,6 +2,7 @@
 # The regular tests and Lite's own, on the Java that goes into Lite (after build/adapt.mjs), on a PC.
 # LITE_WORK=folder keeps the compiled tests there, to run them on Android 4.4 too (on-android.sh).
 set -euo pipefail
+unset PING_TRIAL # a trial version never passes updates on, and the regular tests check that they do pass
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 WORK="${LITE_WORK:-$(mktemp -d)}"
 JSON="${JSON_JAVA_DIR:-$WORK/json-java}"
