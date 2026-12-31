@@ -2,10 +2,28 @@
 (function () {
   'use strict';
   const T = window.T;
-  const get = (k, d) => { try { const v = localStorage.getItem('ping.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
-  const set = (k, v) => { try { localStorage.setItem('ping.' + k, JSON.stringify(v)); } catch (e) { /* full or blocked */ } };
+  /** On a shared phone every account has its own ("ping.u.<id>."); the first account goes on with what was there before. */
+  const st = () => (T.D && T.D.state) || {};
+  const own = () => (st().shared && st().me ? 'ping.u.' + st().me + '.' : 'ping.');
+  const first = () => { const l = st().accounts || []; return !!l[0] && l[0].id === st().me; };
+  const get = (k, d) => {
+    try {
+      let v = localStorage.getItem(own() + k);
+      if (v == null && own() !== 'ping.' && first()) v = localStorage.getItem('ping.' + k);
+      return v == null ? d : JSON.parse(v);
+    } catch (e) { return d; }
+  };
+  const set = (k, v) => { try { localStorage.setItem(own() + k, JSON.stringify(v)); } catch (e) { /* full or blocked */ } };
   T.prefs = {
-    get, set,
+    get, set, own,
+    /** An account that left this phone, or (keep) the last one when the phone stops being shared: back to the usual place. */
+    drop: (id, keep) => {
+      try {
+        const pre = 'ping.u.' + id + '.', l = [];
+        for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(pre) === 0) l.push(k); }
+        l.forEach((k) => { if (keep) localStorage.setItem('ping.' + k.slice(pre.length), localStorage.getItem(k)); localStorage.removeItem(k); });
+      } catch (e) { /* blocked */ }
+    },
     theme: () => { try { return localStorage.getItem('ping.theme') || 'system'; } catch (e) { return 'system'; } },
     setTheme: (t) => {
       try { localStorage.setItem('ping.theme', t); } catch (e) { /* ignore */ }

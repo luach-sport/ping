@@ -17,12 +17,12 @@
     if (!n) return '';
     const chats = T.D.chats().filter((c) => T.D.chatTitle(c.id).toLowerCase().indexOf(n) >= 0);
     const inChats = chats.map((c) => c.id);
-    const people = T.D.people().filter((p) => !p.me && !p.ban && (p.n || '').toLowerCase().indexOf(n) >= 0 && inChats.indexOf(p.id) < 0);
+    const people = T.D.people().filter((p) => !p.me && !p.ban && !p.frz && (p.n || '').toLowerCase().indexOf(n) >= 0 && inChats.indexOf(p.id) < 0);
     let html = '';
     if (chats.length) html += '<div class="wa-head">צ\'אטים</div>' + chats.map((c) => '<button class="wa-row" data-act="openChat" data-id="' + T.esc(c.id) + '">' +
-      (c.id === 'main' || c.id.indexOf('g:') === 0 ? T.chatPic(c.id) : T.pic(T.D.person(c.id))) + '<span class="body"><span class="name"><bdi>' + mark(T.D.chatTitle(c.id), n) + '</bdi></span></span></button>').join('');
+      (c.id === 'main' || c.id.indexOf('g:') === 0 ? T.chatPic(c.id) : T.pic(T.D.person(c.id))) + '<span class="body"><span class="name"><bdi>' + mark(T.D.chatTitle(c.id), n) + '</bdi>' + T.tick(c.id) + '</span></span></button>').join('');
     if (people.length) html += '<div class="wa-head">אנשים</div>' + people.map((p) => '<button class="wa-row" data-act="openChat" data-id="' + T.esc(p.id) + '">' + T.pic(p) +
-      '<span class="body"><span class="name"><bdi>' + mark(p.n, n) + '</bdi></span><span class="sub">' + T.esc(p.c || '') + '</span></span></button>').join('');
+      '<span class="body"><span class="name"><bdi>' + mark(p.n, n) + '</bdi>' + T.tick(p.id) + '</span><span class="sub">' + T.esc(p.c || '') + '</span></span></button>').join('');
     if (n.length >= 2) {
       html += '<div class="wa-head">הודעות</div>' + (found.length ? found.map((m) => '<button class="wa-row" data-act="openChatAt" data-id="' + T.esc(m.chat) + '" data-k="' + T.esc(m.k) + '">' +
         '<span class="body"><span class="line1"><span class="name"><bdi>' + T.esc(T.D.chatTitle(m.chat)) + '</bdi></span><span class="time">' + T.esc(T.chatTime(m.t)) + '</span></span>' +

@@ -18,7 +18,7 @@
       let html = T.netBar() + '<div class="wa-list list-pad">' +
         '<button class="wa-row" data-act="' + (mine.length ? 'stMine' : 'stNewMenu') + '" data-k="st-me"><span style="position:relative;display:flex">' +
         (mine.length ? T.stRing(mine, T.pic(me), true) : T.pic(me)) + '<span class="add-badge">' + T.ic('plus') + '</span></span>' +
-        '<span class="body"><span class="name">הסטטוס שלי</span><span class="sub">' + (mine.length ? T.esc(T.plural(mine.length, 'עדכון אחד', 'עדכונים') + ' · ' + ago(mine)) : 'לחיצה להוספה. אחרי 24 שעות עובר לקבוצה "סטטוס"') + '</span></span></button>';
+        '<span class="body"><span class="name">הסטטוס שלי</span><span class="sub">' + (mine.length ? T.esc(T.plural(mine.length, 'עדכון אחד', 'עדכונים') + ' · ' + ago(mine)) : 'לחיצה להוספה') + '</span></span></button>';
       if (fresh.length) html += '<div class="wa-head">עדכונים אחרונים</div>' + fresh.map(row).join('');
       if (seen.length) html += '<div class="wa-head">עדכונים שנצפו</div>' + seen.map(row).join('');
       if (!others.length) html += '<div class="empty">' + T.ic('status', 'big-i') + '<span class="small">כשבחורים יעלו סטטוס, הוא יופיע כאן ל-24 שעות.</span></div>';

@@ -81,11 +81,12 @@ button, input, textarea, select { font: inherit; color: inherit; }
 img { max-width: 100%; display: block; }
 h1, h2, h3, p { margin: 0; }
 .i { width: 1.3em; height: 1.3em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+h2 .i, .banner .i { vertical-align: -0.28em; }
 .muted { color: var(--muted); }
 .faint { color: var(--faint); }
 .small { font-size: 0.85em; }
 .center { text-align: center; }
-.hidden { display: none !important; }
+[hidden], .hidden { display: none !important; }
 bdi { unicode-bidi: isolate; }
 :root {
   --chat-bg: #E7ECF2;
@@ -110,3 +111,5 @@ bdi { unicode-bidi: isolate; }
   --unread: #5DA2F0;
   --ring-seen: #4A5466;
 }
+/* an empty box has no letters to tell its side: the hint is Hebrew */
+input:not([dir="ltr"]):placeholder-shown, textarea:placeholder-shown { direction: rtl; }

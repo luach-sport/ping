@@ -12,7 +12,7 @@
   const byTime = (l) => l.slice().sort((a, b) => a.t - b.t);
 
   T.whoRead = (m, chat) => {
-    const g = T.D.group(chat), read = byTime(m.rds || []), ids = read.map((r) => r.u), rest = g ? g.m.filter((u) => u !== T.D.view.me && ids.indexOf(u) < 0) : [];
+    const g = T.D.group(chat), read = byTime(m.rds || []), ids = read.map((r) => r.u), rest = g ? g.m.filter((u) => u !== T.D.view.me && ids.indexOf(u) < 0 && !T.D.person(u).frz) : [];
     sheet(T.ic('eye') + ' מי קרא', '<div class="wa-head">קראו · ' + read.length + '</div>' + (read.map((r) => row(r.u, r.t)).join('') || '<p class="small muted" style="padding:4px 14px 10px">עוד אף אחד</p>') +
       (rest.length ? '<div class="wa-head">עוד לא · ' + rest.length + '</div>' + rest.map((u) => row(u)).join('') : '') +
       '<p class="small muted" style="padding:8px 14px">רק אתה רואה את זה. הסימון מגיע בבלוטות\' כמו הודעה, אז הוא יכול להתעכב. מי שלא עדכן ל-1.9 לא מופיע.</p>');

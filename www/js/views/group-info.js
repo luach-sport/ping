@@ -8,7 +8,7 @@
     notabs: true,
     render: (p) => {
       if (p.id === 'main') {
-        const ppl = T.D.people().slice().sort((a, b) => (b.me - a.me) || (b.adm - a.adm) || a.n.localeCompare(b.n, 'he'));
+        const ppl = T.D.people().filter((x) => !x.frz).sort((a, b) => (b.me - a.me) || (b.adm - a.adm) || a.n.localeCompare(b.n, 'he'));
         return '<div class="info-top">' + T.chatPic('main', 'xl') + '<h2><bdi>' + T.esc(T.D.netName()) + '</bdi></h2><span class="muted">הקבוצה של כל הישיבה · ' + T.plural(ppl.length, 'משתתף אחד', 'משתתפים') + '</span></div>' +
           '<div class="info-block"><div class="lbl">מה זה</div>כל מי שנמצא ברשת נמצא בקבוצה הזאת. מנהל הרשת יכול למחוק הודעות ולחסום.</div>' +
           T.chatList.buttons('main') + '<div class="info-block" style="padding:0"><div class="wa-head">משתתפים</div>' + ppl.map((x) => member(x, false, x.adm)).join('') + '</div>';
@@ -16,25 +16,25 @@
       const g = T.D.group(p.id);
       if (!g) return '<div class="empty">הקבוצה לא נמצאה</div>';
       const iAdmin = g.ad.indexOf(T.D.view.me) >= 0;
-      const members = g.m.map((id) => T.D.person(id)).sort((a, b) => (b.me - a.me) || ((g.ad.indexOf(b.id) >= 0) - (g.ad.indexOf(a.id) >= 0)));
-      return '<div class="info-top">' + T.chatPic(p.id, 'xl') + '<h2><bdi>' + T.esc(g.n) + '</bdi></h2><span class="muted">קבוצה · ' + T.plural(g.m.length, 'משתתף אחד', 'משתתפים') + '</span>' +
+      const members = g.m.map((id) => T.D.person(id)).filter((x) => !x.frz).sort((a, b) => (b.me - a.me) || ((g.ad.indexOf(b.id) >= 0) - (g.ad.indexOf(a.id) >= 0)));
+      return '<div class="info-top">' + T.chatPic(p.id, 'xl') + '<h2><bdi>' + T.esc(g.n) + '</bdi></h2><span class="muted">קבוצה · ' + T.plural(members.length, 'משתתף אחד', 'משתתפים') + '</span>' +
         '<span class="small faint">' + (g.by === T.D.view.me ? 'יצרת את הקבוצה' : 'נוצרה על ידי ' + T.esc(T.D.name(g.by))) + ', ' + T.esc(T.dayName(g.created)) + '</span>' +
         (iAdmin ? '<div class="info-actions"><button class="btn soft" data-act="giRename">' + T.ic('pencil') + 'שינוי שם</button><button class="btn soft" data-act="giPhoto">' + T.ic('camera') + 'תמונה</button><button class="btn soft" data-act="giAdd">' + T.ic('plus') + 'הוספה</button></div>' : '') + '</div>' +
         '<div class="info-block"><div class="lbl">מי יכול לשלוח הודעות</div>' + (g.w === 'ad' ? 'רק מנהלי הקבוצה. השאר קוראים, מגיבים ומצביעים בסקרים.' : 'כל המשתתפים') +
           (iAdmin ? '<button class="btn soft small" style="margin-top:6px" data-act="giRules">' + T.ic('gear') + 'שינוי</button>' : '') + '</div>' +
         '<div class="info-block"><div class="lbl">🔒 הצפנה</div>רק חברי הקבוצה יכולים לקרוא את ההודעות, גם כשהן עוברות דרך טלפונים של אחרים.</div>' +
-        '<div class="info-block" style="padding:0"><div class="wa-head">' + T.plural(g.m.length, 'משתתף אחד', 'משתתפים') + '</div>' +
+        '<div class="info-block" style="padding:0"><div class="wa-head">' + T.plural(members.length, 'משתתף אחד', 'משתתפים') + '</div>' +
         members.map((x) => member(x, iAdmin, g.ad.indexOf(x.id) >= 0)).join('') + '</div>' +
         T.chatList.buttons(p.id) + '<div style="padding:10px"><button class="btn danger" data-act="giLeave">' + T.ic('door') + 'יציאה מהקבוצה</button></div>';
     }
   };
 
   const member = (x, canManage, isAdmin) => '<button class="wa-row" data-act="giMember" data-id="' + x.id + '"' + (canManage ? ' data-manage="1"' : '') + '>' + T.picView(x, 's') +
-    '<span class="body"><span class="line1"><span class="name"><bdi>' + T.esc(x.me ? 'אני' : x.n || '…') + '</bdi></span>' + (isAdmin ? '<span class="tag green">מנהל</span>' : '') + '</span>' +
+    '<span class="body"><span class="line1"><span class="name"><bdi>' + T.esc(x.me ? 'אני' : x.n || '…') + '</bdi>' + T.tick(x.id) + '</span>' + (isAdmin ? '<span class="tag green">מנהל</span>' : '') + '</span>' +
     '<span class="sub" dir="auto">' + T.esc(x.ab || x.c || '') + '</span></span></button>';
 
   const edit = (args, ok) => T.N.call('editGroup', Object.assign({ g: T.R.cur().p.id }, args)).then(() => T.D.loadView()).then(() => { T.toast(ok); T.R.refresh(); },
-    (e) => T.toast('לא הצליח: ' + (e && e.message ? e.message : e)));
+    (e) => T.toast('לא הצליח: ' + T.why(e)));
 
   T.A.giMember = (el) => {
     const id = el.getAttribute('data-id'), g = T.D.group(T.R.cur().p.id);
@@ -79,7 +79,7 @@
 
   T.A.giAdd = () => {
     const g = T.D.group(T.R.cur().p.id);
-    const l = T.D.people().filter((x) => !x.ban && g.m.indexOf(x.id) < 0);
+    const l = T.D.people().filter((x) => !x.ban && !x.frz && g.m.indexOf(x.id) < 0);
     if (!l.length) { T.toast('כל מי שברשת כבר בקבוצה'); return; }
     T.menu('הוספה לקבוצה', l.map((x) => ({ label: x.n + (x.c ? ' · ' + x.c : ''), ic: 'plus', act: () => edit({ members: g.m.concat([x.id]) }, x.n + ' נוסף') })));
   };

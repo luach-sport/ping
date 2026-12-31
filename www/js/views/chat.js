@@ -6,10 +6,10 @@
   let fresh = 0, lineAt = ''; // messages since the last visit, and the first of them (the "new messages" line is above it)
 
   T.chatSub = (id) => {
-    if (id === 'main') return T.plural((T.D.people() || []).length, 'משתתף אחד', 'משתתפים') + ' · כל הישיבה';
+    if (id === 'main') return T.plural(T.D.people().filter((x) => !x.frz).length, 'משתתף אחד', 'משתתפים') + ' · כל הישיבה';
     if (id.indexOf('g:') === 0) {
       const g = T.D.group(id);
-      return g ? g.m.map((m) => (m === T.D.view.me ? 'אני' : T.D.person(m).n || '…')).join(', ') : '';
+      return g ? g.m.filter((m) => !T.D.person(m).frz).map((m) => (m === T.D.view.me ? 'אני' : T.D.person(m).n || '…')).join(', ') : '';
     }
     const p = T.D.person(id);
     if (p.frz) return 'החשבון הזה הוחלף';
@@ -199,7 +199,7 @@
   const taggable = (id) => {
     const me = T.D.view ? T.D.view.me : '';
     if (id === 'main') return T.D.people().filter((x) => !x.me && !x.ban && !x.frz && x.n);
-    if (id.indexOf('g:') === 0) { const g = T.D.group(id); return g ? g.m.filter((u) => u !== me).map((u) => T.D.person(u)).filter((x) => x.n) : []; }
+    if (id.indexOf('g:') === 0) { const g = T.D.group(id); return g ? g.m.filter((u) => u !== me).map((u) => T.D.person(u)).filter((x) => x.n && !x.frz) : []; }
     return [];
   };
   let mentionAt = -1;

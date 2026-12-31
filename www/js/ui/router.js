@@ -6,7 +6,7 @@
   const R = T.R = { stack: [] };
   const TABS = [
     { v: 'chats', label: 'צ\'אטים', ic: 'chat' },
-    { v: 'board', label: 'לוח', ic: 'board' },
+    { v: 'info', label: 'מידע', ic: 'book' },
     { v: 'updates', label: 'סטטוס', ic: 'status' },
     { v: 'contacts', label: 'אנשי קשר', ic: 'people' },
     { v: 'settings', label: 'הגדרות', ic: 'gear' }
@@ -40,7 +40,7 @@
   };
 
   const tabsHtml = (active) => TABS.map((t) => {
-    const n = t.v === 'chats' ? T.D.unreadChats() : t.v === 'board' ? T.D.openMinyans() : 0;
+    const n = t.v === 'chats' ? T.D.unreadChats() : t.v === 'info' ? T.D.todayEvents() : 0;
     const dot = t.v === 'updates' && T.D.newStatuses() > 0;
     return '<button type="button" data-act="tab" data-v="' + t.v + '"' + (t.v === active ? ' aria-current="page"' : '') + '>' + T.ic(t.ic) +
       (n ? '<span class="badge">' + (n > 99 ? '99+' : n) + '</span>' : dot ? '<span class="badge" style="min-width:10px;height:10px;padding:0"></span>' : '') + t.label + '</button>';
@@ -50,6 +50,7 @@
     const c = R.cur(), view = T.V[c.v];
     if (!view) return;
     T.$('#top').innerHTML = topBar(c, view);
+    T.loadPhotos(T.$('#top'));
     const tab = view.tab || (R.stack[0] && T.V[R.stack[0].v] && T.V[R.stack[0].v].tab ? R.stack[0].v : '');
     T.$('#tabs').innerHTML = tabsHtml(tab);
     document.body.classList.toggle('notabs', !!view.notabs);
@@ -75,7 +76,6 @@
     if (!view) return;
     R.chrome();
     const root = T.$('#screen');
-    T.loadPhotos(T.$('#top'));
     if (view.refresh) { view.refresh(root, c.p); return; }
     const a = document.activeElement;
     if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && root.contains(a)) return;

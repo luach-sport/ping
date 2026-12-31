@@ -7,7 +7,7 @@
   T.forwardMsg = (m) => {
     what = m;
     const rows = T.D.chats().filter((c) => T.canWriteIn(c.id)).map((c) => '<button class="wa-row" data-act="fwTo" data-id="' + T.esc(c.id) + '">' +
-      (c.id === 'main' || c.id.indexOf('g:') === 0 ? T.chatPic(c.id, 's') : T.pic(T.D.person(c.id), 's')) + '<span class="body"><span class="name"><bdi>' + T.esc(T.D.chatTitle(c.id)) + '</bdi></span></span></button>').join('');
+      (c.id === 'main' || c.id.indexOf('g:') === 0 ? T.chatPic(c.id, 's') : T.pic(T.D.person(c.id), 's')) + '<span class="body"><span class="name"><bdi>' + T.esc(T.D.chatTitle(c.id)) + '</bdi>' + T.tick(c.id) + '</span></span></button>').join('');
     T.sheet('<h2>' + T.ic('forward') + ' העברה אל…</h2><div class="wa-list" style="max-height:58vh;overflow-y:auto;border-radius:12px">' + rows + '</div><button class="btn plain" data-act="sheetNo">ביטול</button>');
     T.loadPhotos(T.$('#layer'));
     T.A.sheetNo = () => T.closeSheet();

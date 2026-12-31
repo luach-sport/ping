@@ -6,7 +6,7 @@
   let timer = null, started = 0;
 
   const bar = (on) => {
-    const b = T.$('.chat-wrap .bar');
+    const b = T.$('.chat-wrap > .bar');
     if (!b) return;
     const rec = T.$('#rec-bar');
     if (on) {

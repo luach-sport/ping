@@ -9,12 +9,12 @@
     notabs: true,
     render: (p) => {
       if (!p.keep) chosen = [];
-      const l = T.D.people().filter((x) => !x.me && !x.ban).sort((a, b) => a.n.localeCompare(b.n, 'he'));
+      const l = T.D.people().filter((x) => !x.me && !x.ban && !x.frz).sort((a, b) => a.n.localeCompare(b.n, 'he'));
       return '<div style="padding:10px;background:var(--surface);display:flex;flex-direction:column;gap:8px">' +
         '<div class="field"><label for="ng-name">שם הקבוצה</label><input class="input" id="ng-name" maxlength="50" placeholder="לדוגמה: שיעור ב, חברותא, חדר 12"></div>' +
         '<span class="small muted" id="ng-count">' + countText() + '</span></div>' +
         '<div class="wa-list list-pad">' + (l.length ? l.map((x) => '<button class="wa-row' + (chosen.indexOf(x.id) >= 0 ? ' on' : '') + '" data-act="ngToggle" data-id="' + x.id + '" data-k="ng' + x.id + '">' + T.pic(x) +
-          '<span class="body"><span class="name"><bdi>' + T.esc(x.n) + '</bdi></span><span class="sub">' + T.esc(x.c || '') + '</span></span><span class="chk">' + T.ic('check') + '</span></button>').join('')
+          '<span class="body"><span class="name"><bdi>' + T.esc(x.n) + '</bdi>' + T.tick(x.id) + '</span><span class="sub">' + T.esc(x.c || '') + '</span></span><span class="chk">' + T.ic('check') + '</span></button>').join('')
           : '<div class="empty"><span class="small">עוד אין אנשים ברשת שאפשר להוסיף.</span></div>') + '</div>' +
         '<button class="fab" style="bottom:14px" data-act="ngCreate" aria-label="יצירת הקבוצה">' + T.ic('check') + '</button>';
     }
@@ -34,7 +34,7 @@
     T.N.call('createGroup', { name, members: chosen }).then((r) => T.D.loadView().then(() => {
       T.toast('הקבוצה נוצרה');
       T.R.go('chat', { id: r.chat }, { replace: true });
-    }), (e) => { el.disabled = false; T.toast('לא נוצרה: ' + (e && e.message ? e.message : e)); });
+    }), (e) => { el.disabled = false; T.toast('לא נוצרה: ' + T.why(e)); });
   };
   T.ngSetChosen = (ids) => { chosen = ids.slice(); };
 })();

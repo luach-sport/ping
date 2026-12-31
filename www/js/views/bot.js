@@ -11,7 +11,9 @@
   const face = (size) => '<span class="pic' + (size ? ' ' + size : '') + '" style="background:#1F4E8C url(icon.png) center/cover" aria-hidden="true"></span>';
   T.botRow = () => {
     const l = said(), last = l[l.length - 1];
-    return { t: last ? last.t : 0, html: '<button class="wa-row" data-act="go" data-v="bot" data-k="c-bot">' + face() + '<span class="body"><span class="line1"><span class="name">אושיית רשת' + T.tickMark() + '</span><span class="time">' + T.esc(last ? T.chatTime(last.t) : '') + '</span></span>' +
+    let since = T.prefs.get('botAt', 0); // it "came" the first time this phone opened 1.9
+    if (!since) { since = Date.now(); T.prefs.set('botAt', since); }
+    return { t: last ? last.t : since, html: '<button class="wa-row" data-act="go" data-v="bot" data-k="c-bot">' + face() + '<span class="body"><span class="line1"><span class="name">אושיית רשת' + T.tickMark() + '</span><span class="time">' + T.esc(last ? T.chatTime(last.t) : '') + '</span></span>' +
       '<span class="line2"><span class="prev">' + (T.vip.is(T.D.view.me) ? 'יש לך וי כחול!' : P().mine + ' מתוך ' + P().need + ' לייקים') + '</span></span></span></button>' };
   };
 

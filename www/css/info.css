@@ -1,0 +1,47 @@
+/* The "מידע" tab (calendar and phone book), and the chips on top of screens with two parts */
+.seg { display: flex; background: var(--inset); border-radius: 12px; padding: 3px; }
+.seg button { flex: 1; min-width: 0; border: 0; background: transparent; border-radius: 10px; min-height: 40px; font-weight: 700; color: var(--muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.seg button .i { margin-left: 6px; width: 19px; height: 19px; }
+.seg button.on { background: var(--surface); color: var(--primary-text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
+.cal { padding: 8px 6px; }
+.cal-top { display: flex; align-items: center; margin-bottom: 4px; }
+.cal-name { flex: 1; border: 0; background: transparent; text-align: center; cursor: pointer; line-height: 1.25; padding: 2px 0; }
+.cal-name b { display: block; font-size: 1.12em; }
+.cal-name small { color: var(--muted); }
+.tbx { width: 42px; height: 42px; border: 0; background: var(--inset); border-radius: 50%; color: var(--primary-text); display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer; }
+.tbx.flip .i { transform: scaleX(-1); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+.cal-grid.heads span { text-align: center; font-size: 0.76em; font-weight: 700; color: var(--muted); padding: 2px 0; }
+.cd { position: relative; border: 0; background: transparent; border-radius: 10px; min-height: 45px; padding: 3px 0 7px; margin: 1px; cursor: pointer; line-height: 1.15; min-width: 0; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.cd b { display: block; font-size: 1.02em; font-weight: 600; }
+.cd small { display: block; font-size: 0.68em; color: var(--muted); }
+.cd.shabbat { background: var(--inset); }
+.cd.today b { color: var(--red); font-weight: 800; }
+.cd.on { background: var(--primary); }
+.cd.on b, .cd.on small { color: var(--on-primary); }
+.cd i { position: absolute; bottom: 3px; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--gold); }
+.ev { padding: 9px 0; border-top: 1px solid var(--line); }
+.ev p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ev-by { display: flex; align-items: center; justify-content: space-between; min-height: 28px; color: var(--muted); }
+.ev-by .btn .i { width: 16px; height: 16px; }
+.cal-chip { width: 46px; flex: none; text-align: center; border-radius: 10px; background: var(--gold-soft); color: var(--gold-text); padding: 4px 0; line-height: 1.15; }
+.cal-chip b, .cal-chip small { display: block; white-space: nowrap; }
+.cal-chip small { font-size: 0.66em; }
+.pb-list > .section-title { margin: 8px 0 4px; }
+.pb-row { display: flex; align-items: center; }
+.pb-row .row { flex: 1; min-width: 0; }
+.pb-call { width: 44px; height: 44px; margin: 0 4px 0 8px; border: 0; border-radius: 50%; background: var(--green-soft); color: var(--green); display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer; }
+/* strips on the chats list */
+.strip { display: flex; align-items: center; padding: 8px 12px; font-size: 0.86em; }
+.strip > .i { margin-left: 8px; width: 20px; height: 20px; }
+.strip .grow { flex: 1; min-width: 0; border: 0; background: transparent; color: inherit; text-align: right; font: inherit; padding: 0; cursor: pointer; }
+.strip .x { border: 0; background: transparent; color: inherit; width: 36px; height: 36px; padding: 0; cursor: pointer; }
+.strip.warn { background: var(--red-soft); color: var(--red); }
+.strip.ok { background: var(--green-soft); color: var(--green); }
+.trial-note { background: #6B3F8C; color: #fff; text-align: center; font-size: 0.8em; font-weight: 600; padding: 4px 8px; }
+.banner.warn { background: var(--red-soft); color: var(--red); }
+.who-has { display: flex; flex-wrap: wrap; margin: 6px 0; }
+.who-has > span { display: flex; align-items: center; margin: 0 0 8px 14px; }
+.who-has > span > span + span { margin-right: 7px; line-height: 1.2; }
+.who-has small { display: block; color: var(--muted); }
+.bar-note .btn { margin: 8px auto 0; }

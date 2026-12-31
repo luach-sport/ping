@@ -19,7 +19,7 @@
     if (banned) { T.toast('החשבון חסום, אי אפשר לשלוח'); incoming = null; return; }
     const rows = T.D.chats().filter((c) => T.canWriteIn(c.id)).map((c) =>
       '<button class="wa-row" data-act="shareTo" data-id="' + T.esc(c.id) + '">' + (c.id === 'main' || c.id.indexOf('g:') === 0 ? T.chatPic(c.id, 's') : T.pic(T.D.person(c.id), 's')) +
-      '<span class="body"><span class="name"><bdi>' + T.esc(T.D.chatTitle(c.id)) + '</bdi></span></span></button>').join('');
+      '<span class="body"><span class="name"><bdi>' + T.esc(T.D.chatTitle(c.id)) + '</bdi>' + T.tick(c.id) + '</span></span></button>').join('');
     T.sheet('<h2>לשלוח אל…</h2>' + (incoming.pic ? '<img class="share-prev" src="' + incoming.pic.url + '" alt="">' : '<p class="small muted" dir="auto">' + T.esc(incoming.x.slice(0, 140)) + '</p>') +
       '<div class="wa-list" style="max-height:50vh;overflow-y:auto;border-radius:12px">' +
       (incoming.pic ? '<button class="wa-row" data-act="shareTo" data-id="status"><span class="ic-round">' + T.ic('status') + '</span><span class="body"><span class="name">הסטטוס שלי</span></span></button>' : '') +

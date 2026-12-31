@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const T = window.T;
-  const MAX_PINS = 3;
+  const maxPins = () => (T.vip.has('pins') ? 10 : 3);
 
   const pins = () => T.prefs.get('pins', []);
   const cleared = (id) => T.prefs.get('cleared', {})[id] || 0;
@@ -31,7 +31,7 @@
   const setPin = (id, on) => {
     let p = pins().filter((x) => x !== id);
     if (on) {
-      if (p.length >= MAX_PINS) { T.toast('אפשר להצמיד עד ' + MAX_PINS + ' צ\'אטים'); return false; }
+      if (p.length >= maxPins()) { T.toast('אפשר להצמיד עד ' + maxPins() + ' צ\'אטים' + (maxPins() < 10 ? '. לאושיות רשת: 10' : '')); return false; }
       p = [id].concat(p);
     }
     T.prefs.set('pins', p);

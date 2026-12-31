@@ -17,7 +17,7 @@
     env: { sdk: 30, release: '11', model: 'Xiaomi Qin F21 Pro', xiaomi: true, bt: true, ble: true, btOn: true, locationNeeded: true, locationOn: q.indexOf('fresh') < 0, perms: q.indexOf('fresh') < 0, notifications: true, batteryFree: false, version: '1.0' }
   };
   const person = (pid, n, c, ab, ago, photo) => {
-    const p = { id: pid, n, c, ab: ab || '', t: now - (ago || 3600e3), ph: '', ban: false, adm: pid === admin, me: pid === me };
+    const p = { id: pid, n, c, ab: ab || '', t: now - (ago || 3600e3), ph: '', ban: false, frz: false, to: '', adm: pid === admin, me: pid === me };
     if (photo) { p.ph = pid + ':ph'; S.images[p.ph] = 'face:' + photo; }
     S.people.push(p);
   };
@@ -68,15 +68,12 @@
   st(shimon, 'מחר אני חזן בשחרית, מי שרוצה ניגון מיוחד שיגיד', 7200e3, 3);
   st(rav, 'שיחה מיוחדת הערב אחרי מעריב', 20000e3, 0);
 
-  S.board = { t: now - 5 * 3600e3, s: [{ ti: 'זמני תפילות', x: 'שחרית: 7:30\nמנחה: 13:30\nמעריב: 21:45' }, { ti: 'סדרי היום', x: 'סדר א: 9:30 – 13:00\nסדר ב: 15:30 – 19:00\nסדר ג: 20:00 – 21:30' }, { ti: 'הודעות', x: 'מחר אחרי מעריב שיחה מיוחדת בבית המדרש הגדול.' }] };
-  S.minyans = [
-    { k: moshe + ':m1', a: moshe, t: now - 600e3, tf: 'מנחה', pl: 'בית המדרש הקטן', w: now + 20 * 60e3, need: 3, x: 'יש חיוב, מי שבא שיגיע 5 דקות לפני', joined: [shimon] },
-    { k: avi + ':m2', a: avi, t: now - 900e3, tf: 'מעריב', pl: 'חדר אוכל', w: now + 3 * 3600e3, need: 2, x: '', joined: [rav, david] }
-  ];
+  T.simMore(S, { me, rav, moshe, avi, david, shimon, id, msg, now, admin });
   const chatOf = (m) => (m.chat === me ? m.a : m.chat);
   const state = () => {
     const s = { joined: S.joined, run: S.run, status: S.status, near: S.near, lastSync: S.lastSync, lastNew: now, syncs: S.syncs == null ? 12 : S.restoring ? S.syncs || 0 : 12, canAdvertise: true, refused: '', closed: S.closed, restoring: !!S.restoring, update: Object.assign({ shareName: '1.6' }, S.update), lastError: '',
       peers: [{ node: 'a1b2c3d4', u: moshe, seen: now - 20e3, ok: now - 25e3, err: '', rssi: -58 }, { node: 'b2c3d4e5', u: shimon, seen: now - 60e3, ok: now - 400e3, err: 'disconnected 8', rssi: -84 }, { node: '?11:22:33:44:55:66', u: '', seen: now - 900e3, ok: 0, err: 'slow connect', rssi: -90 }] };
+    Object.assign(s, { trial: q.indexOf('trial') >= 0, shared: !!S.accounts, locked: !!S.locked, accounts: S.accounts || [], holders: S.holders });
     if (S.joined) { s.me = me; s.amAdmin = me === admin; s.count = S.msgs.length; s.banned = false; if (me === admin) s.code = '4831-2207-9154'; }
     return s;
   };
@@ -113,23 +110,23 @@
         case 'env': return S.env;
         case 'requestPerms': S.env.perms = true; return S.env;
         case 'view': {
-          if (!S.joined) return {};
+          if (!S.joined || S.locked) return {};
           const chats = [row('main', { main: true, n: 'ישיבת אור התורה' })];
           S.groups.forEach((g) => { if (g.m.indexOf(me) >= 0) chats.push(row(g.id, { group: true, n: g.n, created: g.created })); });
           [moshe, avi, david, shimon, rav].forEach((p) => { if (S.msgs.some((x) => chatOf(x) === p)) chats.push(row(p)); });
           const sts = {};
           S.statuses.forEach((s) => {
             const lk = (s.likers || []).length;
-            (sts[s.a] = sts[s.a] || []).push(Object.assign({ k: s.k, t: s.t, x: s.x, img: s.img, bg: s.bg, lk, liked: (s.likers || []).indexOf(me) >= 0 }, s.a === me ? { views: s.views || [], likers: T.copy(s.likers || []) } : {}));
+            (sts[s.a] = sts[s.a] || []).push(Object.assign({ k: s.k, t: s.t, x: s.x, img: s.img, bg: s.bg, sty: s.sty, vo: s.vo, wv: s.wv, nm: s.nm, lk, liked: (s.likers || []).indexOf(me) >= 0 }, s.a === me ? { views: s.views || [], likers: T.copy(s.likers || []) } : {}));
           });
           return { me, admin, amAdmin: me === admin, banned: false, backupAt: S.backupAt || 0, netName: 'ישיבת אור התורה', people: T.copy(S.people), chats,
-            extra: { board: S.board, minyans: S.minyans.map((m) => Object.assign({}, m, { in: m.joined.indexOf(me) >= 0, left: Math.max(0, m.need - m.joined.length), mine: m.a === me })) },
+            old: T.copy(S.old), info: { book: T.copy(S.book), bookAt: now, cal: S.cal.map((e) => Object.assign({ mine: e.a === me }, e)) }, premium: S.premium(me === admin), backupSeq: S.backupAt ? 7 : 0,
             groups: T.copy(S.groups.filter((g) => g.m.indexOf(me) >= 0)), statuses: Object.keys(sts).map((k) => ({ a: k, items: sts[k] })), count: S.msgs.length };
         }
         case 'chat': return { items: T.copy(S.msgs.filter((x) => chatOf(x) === a.chat).sort((p, q) => p.t - q.t).map((x) => Object.assign({ mine: x.a === me, nw: x.a !== me && (x.r || x.t) > (S.readAt[a.chat] || 0) }, x, x.del ? { x: '', img: false } : {}))) };
         case 'image': {
           const v = S.images[a.k];
-          return { data: !v ? '' : v === 'pic' ? picture() : v.indexOf('face:') === 0 ? picture(v.slice(5)) : v };
+          return { data: !v ? '' : v === 'voice' ? T.simWav() : v === 'pic' ? picture() : v.indexOf('face:') === 0 ? picture(v.slice(5)) : v };
         }
         case 'read': S.readAt[a.chat] = Math.max(S.readAt[a.chat] || 0, a.upTo); return {};
         case 'create': case 'join':
@@ -151,11 +148,11 @@
           if (a.mn && a.mn.length) x.mn = a.mn;
           changed(); return state();
         }
-        case 'status': { const k = me + ':st' + (S.seq++); S.statuses.push({ a: me, k, t: Date.now(), x: a.x, bg: a.bg, img: !!a.i, views: [{ u: moshe, t: Date.now() - 60e3 }, { u: shimon, t: Date.now() - 300e3 }] }); if (a.i) S.images[k] = a.i; changed(); return state(); }
+        case 'status': { const k = me + ':st' + (S.seq++); S.statuses.push({ a: me, k, t: Date.now(), x: a.x, bg: a.bg, sty: a.sty, img: !!a.i, views: [{ u: moshe, t: Date.now() - 60e3 }, { u: shimon, t: Date.now() - 300e3 }] }); if (a.i) S.images[k] = a.i; changed(); return state(); }
         case 'del':
           S.msgs.forEach((x) => { if (x.k === a.k) x.del = true; });
           S.statuses = S.statuses.filter((s) => s.k !== a.k);
-          S.minyans = S.minyans.filter((m) => m.k !== a.k);
+          S.cal = S.cal.filter((m) => m.k !== a.k);
           changed(); return state();
         case 'createGroup': { const gid = 'g:' + Math.random().toString(16).slice(2, 18); S.groups.push({ id: gid, n: a.name, m: [me].concat(a.members), ad: [me], by: me, created: Date.now(), left: [] }); changed(); return { chat: gid }; }
         case 'editGroup': {
@@ -186,15 +183,12 @@
         case 'voiceStart': S.recAt = Date.now(); return {};
         case 'voiceStop': { const sec = Math.max(1, Math.round((Date.now() - (S.recAt || 0)) / 1000)); if (!a.send || sec < 1) return { sent: false };
           const m = msg(a.chat, me, '', 0, { vo: sec }); m.t = m.r = Date.now(); S.images[m.k] = 'voice'; changed(); return { sent: true, s: sec }; }
-        case 'voiceFwd': { const m = msg(a.chat, me, '', 0, { vo: a.s, fw: true }); m.t = m.r = Date.now(); S.images[m.k] = a.i; changed(); return state(); }
+        case 'voiceFwd': { const m = msg(a.chat, me, '', 0, { vo: a.s, wv: a.wv, nm: a.nm, fw: true }); m.t = m.r = Date.now(); S.images[m.k] = a.i; changed(); return state(); }
         case 'voiceCancel': S.recAt = 0; return {};
         case 'search': { const q = (a.q || '').trim().toLowerCase(); if (q.length < 2) return { items: [] };
           return { items: T.copy(S.msgs.filter((x) => !x.del && (x.x || '').toLowerCase().indexOf(q) >= 0).sort((p, r) => r.t - p.t).map((x) => ({ k: x.k, chat: chatOf(x), a: x.a, t: x.t, x: x.x }))) }; }
         case 'mute': S.muted = a.chats; return {};
         case 'takeShared': { const r = S.shared || { img: '', x: '', wait: false }; S.shared = null; return r; }
-        case 'minyan': S.minyans.push({ k: me + ':m' + (S.seq++), a: me, t: Date.now(), tf: a.tf, pl: a.pl, w: a.w, need: a.need, x: a.x, joined: [] }); changed(); return state();
-        case 'joinMinyan': S.minyans.forEach((m) => { if (m.k === a.k) { m.joined = m.joined.filter((u) => u !== me); if (a.on) m.joined.push(me); } }); changed(); return state();
-        case 'board': S.board = { t: Date.now(), s: a.s }; changed(); return state();
         case 'react': S.msgs.forEach((x) => {
           if (x.k !== a.k) return;
           x.rx = (x.rx || []).filter((r) => r.u !== me);
@@ -216,7 +210,7 @@
         case 'openLocation': S.env.locationOn = true; return { ok: true };
         case 'openBattery': S.env.batteryFree = true; return { ok: true };
         case 'enableBt': S.env.btOn = true; return { ok: true };
-        default: return { ok: true };
+        default: { const o = T.simCall(m, a, { S, me, msg, changed, state }); return o === undefined ? { ok: true } : o; }
       }
     }
   };

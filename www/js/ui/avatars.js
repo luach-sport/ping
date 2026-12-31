@@ -6,7 +6,7 @@
   /** p: a person {id, n, ph}. size: '', 's' or 'xl'. */
   T.pic = (p, size) => {
     p = p || {};
-    return '<span class="pic' + (size ? ' ' + size : '') + '" style="background-color:' + T.color(p.id) + '"' + (p.ph ? ' data-ph="' + T.esc(p.ph) + '"' : '') +
+    return '<span class="pic' + (size ? ' ' + size : '') + (T.vip.frame(p.id) ? ' gold' : '') + '" style="background-color:' + T.color(p.id) + '"' + (p.ph ? ' data-ph="' + T.esc(p.ph) + '"' : '') +
       ' aria-hidden="true">' + T.esc(T.initials(p.n)) + '</span>';
   };
 

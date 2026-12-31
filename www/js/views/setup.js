@@ -21,12 +21,17 @@
     }
   };
 
-  const restoreForm = () => '<div class="page"><p class="muted">שמרת גיבוי לפני שמחקת את האפליקציה או החלפת טלפון? מקלידים את קוד ההצטרפות של הרשת ואת הסיסמה של הגיבוי.</p>' +
+  let file = false; // the backup is in a file, or at the friends
+  T.A.setupFrom = (el) => { file = !!el.getAttribute('data-f'); T.R.render(true); };
+  const from = () => '<div class="seg"><button class="' + (file ? '' : 'on') + '" data-act="setupFrom" data-f="" data-k="r1">' + T.ic('people') + 'מהחברים</button><button class="' + (file ? 'on' : '') + '" data-act="setupFrom" data-f="1" data-k="r2">' + T.ic('file') + 'מקובץ בטלפון</button></div>';
+  const restoreForm = () => (file ? '<div class="page">' + from() + '<p class="muted">כותבים את סיסמת הגיבוי, ואז בוחרים את הקובץ. הוא בהורדות, בתיקיית Ping, והשם שלו מתחיל ב-ping.</p>' +
+    '<div class="field"><label for="f-pass">סיסמת הגיבוי</label><input class="input" id="f-pass" type="password" maxlength="60" autocomplete="current-password" data-enter="setupGo"></div><div class="error hidden" id="f-err" role="alert"></div>' +
+    '<button class="btn" data-act="setupGo">' + T.ic('file') + 'בחירת הקובץ</button><p class="hint">אם החשבון עדיין פעיל בטלפון אחר, הוא יפסיק לעבוד שם.</p></div>' : '<div class="page">' + from() + '<p class="muted">שמרת גיבוי לפני שמחקת את האפליקציה או החלפת טלפון? מקלידים את קוד ההצטרפות של הרשת ואת הסיסמה של הגיבוי.</p>' +
     '<div class="field"><label for="f-code">קוד הצטרפות</label><input class="input code" id="f-code" type="tel" inputmode="numeric" maxlength="16" placeholder="0000-0000-0000" autocomplete="off"></div>' +
     '<div class="field"><label for="f-pass">סיסמת הגיבוי</label><input class="input" id="f-pass" type="password" maxlength="60" autocomplete="current-password" data-enter="setupGo"></div>' +
     '<div class="error hidden" id="f-err" role="alert"></div>' +
     '<button class="btn" data-act="setupGo">החזרת החשבון</button>' +
-    '<p class="hint">אם החשבון עדיין פעיל בטלפון אחר, הוא יפסיק לעבוד שם. החשבון עובד בטלפון אחד בכל פעם.</p></div>';
+    '<p class="hint">אם החשבון עדיין פעיל בטלפון אחר, הוא יפסיק לעבוד שם. החשבון עובד בטלפון אחד בכל פעם.</p></div>');
 
   const err = (t) => { const e = T.$('#f-err'); e.textContent = t; e.classList.remove('hidden'); };
 
@@ -57,10 +62,21 @@
     }, (e) => {
       btn.disabled = false;
       btn.textContent = label;
-      err('משהו לא הצליח: ' + (e && e.message ? e.message : e));
+      err('משהו לא הצליח: ' + T.why(e));
     });
   };
+  const fileGo = () => {
+    const password = T.$('#f-pass').value.trim(), btn = T.$('[data-act="setupGo"].btn');
+    if (password.length < 6) { err('סיסמת הגיבוי היא לפחות 6 תווים'); return; }
+    btn.disabled = true;
+    T.N.call('restoreFile', { password }).then((r) => {
+      btn.disabled = false;
+      if (!r || !r.ok) return null; // nothing was chosen
+      return T.D.loadAll().then(() => T.R.go('guide', { first: true }, { root: true }));
+    }).catch((e) => { btn.disabled = false; err(T.why(e)); });
+  };
   const restoreGo = () => {
+    if (file) { fileGo(); return; }
     const code = T.$('#f-code').value.replace(/[^0-9]/g, ''), password = T.$('#f-pass').value.trim();
     if (code.length !== 12) { err('הקוד צריך להיות 12 ספרות'); T.$('#f-code').focus(); return; }
     if (password.length < 6) { err('סיסמת הגיבוי היא לפחות 6 תווים'); T.$('#f-pass').focus(); return; }
@@ -71,7 +87,7 @@
       .then(() => T.R.go('guide', { first: true }, { root: true }), (e) => {
         btn.disabled = false;
         btn.textContent = 'החזרת החשבון';
-        err('משהו לא הצליח: ' + (e && e.message ? e.message : e));
+        err('משהו לא הצליח: ' + T.why(e));
       });
   };
 })();

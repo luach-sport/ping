@@ -10,6 +10,14 @@
     D.env = r[1] || {};
     return D.state.joined ? D.loadView() : null;
   });
+  /** A shared phone with nobody in shows only the door (views/lock.js). True if it is (or was) there. */
+  D.door = () => {
+    const at = T.R.cur().v, locked = !!D.state.locked;
+    if (locked && at !== 'lock') { D.images = {}; T.closeSheet(); T.R.go('lock', {}, { root: true }); return true; }
+    if (!locked && at === 'lock') { D.images = {}; T.R.go('chats', {}, { root: true }); return true; }
+    return false;
+  };
+
 
   D.loadView = () => T.N.call('view').then((v) => { D.view = v && v.people ? v : null; return D.view; });
 
@@ -20,7 +28,7 @@
     D.state = s || D.state;
     clearTimeout(timer);
     timer = setTimeout(() => {
-      (D.state.joined ? D.loadView() : Promise.resolve(null)).then(() => T.R.refresh());
+      (D.state.joined ? D.loadView() : Promise.resolve(null)).then(() => { if (!D.door()) T.R.refresh(); });
     }, 250);
   };
 
@@ -48,22 +56,17 @@
 
   D.unreadChats = () => (D.view ? D.view.chats.filter((c) => c.unread > 0).length : 0);
 
-  // ---------- the board and "missing for a minyan" ----------
-  D.extra = () => (D.view && D.view.extra) || { minyans: [] };
-  /** Minyans still missing people, that I haven't joined: the number on the "לוח" tab. */
-  D.openMinyans = () => D.extra().minyans.filter((m) => m.left > 0 && !m.in && !m.mine && m.w > Date.now() - 600000).length;
-
   // ---------- statuses ----------
   D.statusSeen = (k) => !!T.prefs.get('st.' + k, false);
   D.markStatusSeen = (k) => T.prefs.set('st.' + k, true);
   /** Forgets "seen" marks of statuses that are gone (24 hours), so the phone's storage doesn't keep growing. */
   D.tidySeen = () => {
     if (!D.view || !D.view.statuses) return;
-    const live = {};
-    D.view.statuses.forEach((s) => s.items.forEach((i) => { live['ping.st.' + i.k] = true; }));
+    const live = {}, pre = T.prefs.own() + 'st.';
+    D.view.statuses.forEach((s) => s.items.forEach((i) => { live[pre + i.k] = true; }));
     try {
       const gone = [];
-      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('ping.st.') === 0 && !live[k]) gone.push(k); }
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(pre) === 0 && !live[k]) gone.push(k); }
       gone.forEach((k) => localStorage.removeItem(k));
     } catch (e) { /* blocked */ }
   };

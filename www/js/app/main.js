@@ -8,19 +8,20 @@
     T.onBack(() => { if (!T.R.back()) T.exitApp(); });
     T.onResume(() => {
       Promise.all([T.D.loadEnv(), T.N.call('state')]).then((r) => { T.D.state = r[1] || T.D.state; return T.D.state.joined ? T.D.loadView() : null; })
-        .then(() => T.R.refresh());
+        .then(() => { if (!T.D.door()) T.R.refresh(); });
     });
     // "5 minutes ago" keeps moving
     setInterval(() => { if (!document.hidden) T.R.refresh(); }, 60000);
     /** A tapped notification opens its chat. */
     const fromNotification = () => T.N.call('takeChat').then((r) => {
       if (!r || !r.chat || !T.D.state.joined) return;
-      if (r.chat === 'board') { T.R.go('board', {}, { root: true }); return; }
+      if (T.D.state.locked) return;
+      if (r.chat === 'info') { T.R.go('info', { part: 'cal' }, { root: true }); return; }
       T.R.go('chats', {}, { root: true }); T.R.go('chat', { id: r.chat });
     }, () => {});
     T.onResume(() => setTimeout(() => { fromNotification(); T.shareIn(); }, 150));
     T.D.loadAll().then(() => {
-      T.R.go(T.D.state.joined ? 'chats' : 'welcome', {}, { root: true });
+      T.R.go(T.D.state.locked ? 'lock' : T.D.state.joined ? 'chats' : 'welcome', {}, { root: true });
       fromNotification();
       T.shareIn();
       setTimeout(T.D.tidySeen, 5000);
