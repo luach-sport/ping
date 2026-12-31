@@ -50,7 +50,7 @@ final class Premium {
     /** Adds the hearts that got here; returns whether the numbers changed. */
     synchronized boolean count(Node n, long now) throws Exception {
         begin(n);
-        JSONObject live = part("live"), base = part("base");
+        JSONObject live = part("live"), base = part("base"), gone = part("gone");
         long from = s.optLong("from");
         String was = counts().toString();
         Map<String, Env> last = new HashMap<>();
@@ -62,6 +62,7 @@ final class Premium {
             Env st0 = n.byKey(st);
             if (st0 != null && !"st".equals(st0.y)) continue;
             String k = st + "|" + e.a;
+            if (gone.has(k)) continue; // the admin cancelled it
             Env l = last.get(k);
             if (l == null || l.t <= e.t) last.put(k, e);
         }
@@ -72,6 +73,9 @@ final class Premium {
         Set<String> old = new HashSet<>();
         for (Iterator<String> it = live.keys(); it.hasNext(); ) { String k = it.next(); if (now - live.optLong(k) > LIVE) old.add(k); }
         for (String k : old) { live.remove(k); String u = k.substring(0, 32); base.put(u, base.optInt(u) + 1); }
+        old.clear();
+        for (Iterator<String> it = gone.keys(); it.hasNext(); ) { String k = it.next(); if (now - gone.optLong(k) > LIVE + 30 * Keep.DAY) old.add(k); }
+        for (String k : old) gone.remove(k);
         return !was.equals(counts().toString());
     }
 
@@ -94,6 +98,16 @@ final class Premium {
             if (k.startsWith(user + ":")) { String g = k.substring(k.indexOf('|') + 1); o.put(g, o.optInt(g) + 1); }
         }
         return o;
+    }
+
+    /** Cancels hearts a person got: those of one giver, or ("" ) all of them, also the old ones. */
+    synchronized void cancel(String user, String giver) throws Exception {
+        JSONObject live = part("live"), gone = part("gone");
+        boolean all = giver == null || giver.isEmpty();
+        Set<String> ks = new HashSet<>();
+        for (Iterator<String> it = live.keys(); it.hasNext(); ) { String k = it.next(); if (k.startsWith(user + ":") && (all || k.endsWith("|" + giver))) ks.add(k); }
+        for (String k : ks) { gone.put(k, live.optLong(k)); live.remove(k); }
+        if (all) part("base").remove(user);
     }
 
     synchronized void set(int need, JSONObject extras) throws Exception {
@@ -148,8 +162,12 @@ final class Premium {
         JSONObject t = told(n), c = t == null ? null : t.optJSONObject("c");
         JSONObject ex = t == null ? null : t.optJSONObject("ex");
         if (ex == null) { ex = new JSONObject(); for (String k : EXTRAS) ex.put(k, true); }
+        JSONArray v = new JSONArray(), v0 = t == null ? null : t.optJSONArray("v");
+        String admin = n.store.adminId();
+        if (admin != null) v.put(admin); // the network's admin has everything from the start
+        for (int i = 0; v0 != null && i < v0.length(); i++) if (!v0.optString(i).equals(admin)) v.put(v0.optString(i));
         JSONObject o = new JSONObject().put("need", t == null ? NEED : Math.max(1, t.optInt("need", NEED))).put("ex", ex)
-            .put("v", t == null || t.optJSONArray("v") == null ? new JSONArray() : t.optJSONArray("v")).put("t", t == null ? 0L : t.optLong("t"));
+            .put("v", v).put("t", t == null ? 0L : t.optLong("t"));
         Premium p = n.premium;
         if (p != null && n.amAdmin()) {
             c = p.counts();

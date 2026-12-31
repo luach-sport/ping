@@ -42,6 +42,7 @@ final class Nineteen {
         activity(code);
         groups(code);
         frozen(code, adminK);
+        wiped(code, adminK);
         statuses(code);
         premium(code, adminK);
         info(code, adminK);
@@ -154,6 +155,27 @@ final class Nineteen {
         ok(b.node.view().getJSONArray("statuses").toString().contains("\"vo\":12") && b.node.image(snd.key()) != null, "סטטוס עם שמע מגיע");
     }
 
+    private static void wiped(String code, Keys adminK) throws Exception {
+        PingTests.Phone adm = new PingTests.Phone(adminK, code), a = phone(code, "א"), x = phone(code, "נמחק");
+        adm.node.open("ישיבה"); adm.node.profile("מנהל", "");
+        PingTests.meet(adm, a, 400); PingTests.meet(adm, x, 400); PingTests.meet(a, x, 400);
+        Env g = x.node.createGroup("קבוצה", Arrays.asList(a.node.id()));
+        Env m = x.node.post("בישיבה", null), d = x.node.dm(a.node.id(), "פרטי", null);
+        PingTests.meet(a, x, 400);
+        a.node.dm(x.node.id(), "תשובה", null);
+        ok(refuses(() -> a.node.wipe(x.node.id()), "not admin") && refuses(() -> adm.node.wipe(adm.node.id()), "not this one"), "רק המנהל מוחק משתמש, ולא את עצמו");
+        adm.node.wipe(x.node.id());
+        PingTests.meet(adm, a, 400);
+        JSONArray chats = a.node.view().getJSONArray("chats");
+        boolean dm = false, grp = false;
+        for (int i = 0; i < chats.length(); i++) { String id = chats.getJSONObject(i).getString("id"); dm |= id.equals(x.node.id()); grp |= id.startsWith("g:"); }
+        ok(person(a, x.node.id()) == null && a.node.byKey(m.key()) == null && a.node.byKey(d.key()) == null && !dm && a.node.chat(x.node.id(), 9).length() == 0, "משתמש שנמחק: ההודעות והצ'אט נמחקו באמת");
+        ok(grp && a.node.byKey(g.key()) != null && a.node.view().getJSONArray("groups").getJSONObject(0).getJSONArray("m").length() == 1, "קבוצה שהוא פתח נשארת, והוא לא ברשימה");
+        x.node.post("אחרי", null);
+        PingTests.meet(x, a, 400);
+        ok(PingTests.main(a).length() == 0, "ומה שהוא כותב אחר כך לא מתקבל");
+    }
+
     private static void premium(String code, Keys adminK) throws Exception {
         PingTests.Phone adm = new PingTests.Phone(adminK, code), star = phone(code, "כוכב");
         adm.node.open("ישיבה"); adm.node.profile("מנהל", "");
@@ -178,7 +200,7 @@ final class Nineteen {
         at(f[0], "prem", now, new JSONObject().put("need", 1).put("v", new JSONArray().put(f[0].node.id())).put("c", new JSONObject()));
         PingTests.meet(adm, f[0], 400);
         JSONObject v = f[0].node.view().getJSONObject("premium");
-        ok(v.getJSONArray("v").length() == 1 && star.node.id().equals(v.getJSONArray("v").getString(0)) && v.getInt("need") == 2 && !v.getJSONObject("ex").getBoolean("pins"), "כולם רואים את הווי הכחול, ומי שמזייף לא מקבל אותו");
+        ok(v.getJSONArray("v").length() == 2 && adm.node.id().equals(v.getJSONArray("v").getString(0)) && star.node.id().equals(v.getJSONArray("v").getString(1)) && v.getInt("need") == 2 && !v.getJSONObject("ex").getBoolean("pins"), "כולם רואים את הווי הכחול (למנהל מייד), ומי שמזייף לא מקבל אותו");
         PingTests.meet(adm, star, 400);
         ok(star.node.view().getJSONObject("premium").getInt("mine") == 2, "כל אחד רואה כמה לייקים יש לו");
         // two months later the hearts are gone from the phones, and the number stays
@@ -190,7 +212,19 @@ final class Nineteen {
         again.count(adm.node, now);
         ok(again.counts().optInt(star.node.id()) == 2 && again.need() == 2, "מנהל שהחזיר את החשבון ממשיך מאותו מספר");
         again.mark(star.node.id(), -1);
-        ok(again.tell(adm.node, now, false) != null && adm.node.view().getJSONObject("premium").getJSONArray("v").length() == 0, "המנהל יכול לבטל וי כחול");
+        ok(again.tell(adm.node, now, false) != null && adm.node.view().getJSONObject("premium").getJSONArray("v").length() == 1, "המנהל יכול לבטל וי כחול");
+        Env st2 = star.node.status("עוד", null, 0);
+        PingTests.meet(star, f[0], 400);
+        f[0].node.like(st2.key(), true);
+        PingTests.meet(f[0], adm, 400);
+        again.count(adm.node, now + 5000);
+        boolean had = again.counts().optInt(star.node.id()) == 3;
+        again.cancel(star.node.id(), f[0].node.id());
+        again.count(adm.node, now + 6000);
+        boolean one = again.counts().optInt(star.node.id()) == 2;
+        again.cancel(star.node.id(), "");
+        again.count(adm.node, now + 7000);
+        ok(had && one && again.counts().optInt(star.node.id()) == 0, "המנהל מבטל לייקים, של אחד או את כולם, והם לא חוזרים");
     }
 
     private static void info(String code, Keys adminK) throws Exception {

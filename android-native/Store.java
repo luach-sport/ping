@@ -37,7 +37,7 @@ final class Store {
 
     final Net net;
     private final Map<String, Chain> chains = new LinkedHashMap<>();
-    private final Set<String> banned = new HashSet<>();
+    private final Set<String> banned = new HashSet<>(), wiped = new HashSet<>();
     private final List<Env> order = new ArrayList<>();
     /** Deleted messages: by their author, and by the admin (he may only delete in the main chat and statuses). */
     private final Set<String> delByAuthor = new HashSet<>(), delByAdmin = new HashSet<>();
@@ -58,6 +58,25 @@ final class Store {
     synchronized String adminId() { return adminId; }
 
     synchronized boolean isBanned(String id) { return id != null && banned.contains(id) && !id.equals(adminId); }
+
+    /** Deleted from the network by the admin: nothing of theirs is kept, only the groups they opened. */
+    synchronized boolean isWiped(String id) { return id != null && wiped.contains(id) && isBanned(id); }
+
+    private boolean ofWiped(Env e) {
+        if (wiped.isEmpty() || "grp".equals(e.y) || "gl".equals(e.y) || "gen".equals(e.y)) return false;
+        return isWiped(e.a) || isWiped(e.o);
+    }
+
+    private void wipe() {
+        Set<Env> g = new HashSet<>();
+        for (Env e : order) if (ofWiped(e)) g.add(e);
+        if (g.isEmpty()) return;
+        order.removeAll(g);
+        for (Chain c : chains.values()) c.kept.removeAll(g);
+        for (Env e : g) e.erase();
+        dirty = true;
+        rev++;
+    }
 
     synchronized int max(String a) { Chain c = chains.get(a); return c == null ? 0 : c.max; }
 
@@ -122,7 +141,7 @@ final class Store {
         e.k = c.k;
         e.y = e.y.intern();
         if (!trusted) e.r = System.currentTimeMillis();
-        if (!trusted && deletes(e)) { // deleted before it got here
+        if (!trusted && (deletes(e) || ofWiped(e))) { // deleted before it got here
             if (sink != null) sink.jumped(c.id, c.max, c.k);
             return GONE;
         }
@@ -160,7 +179,8 @@ final class Store {
             JSONObject c = e.content(net.key);
             String u = c == null ? "" : c.optString("u", "");
             if (u.isEmpty() || u.equals(adminId)) return;
-            if ("ban".equals(e.y)) banned.add(u); else banned.remove(u);
+            if ("ban".equals(e.y)) { banned.add(u); if (c.optBoolean("del")) { wiped.add(u); wipe(); } }
+            else { banned.remove(u); wiped.remove(u); }
         } else if ("prof".equals(e.y) || "bk".equals(e.y) || "pb".equals(e.y) || "prem".equals(e.y)) { // only the newest profile, backup, phone book… of each person
             for (Env old : new ArrayList<>(chains.get(e.a).kept)) if (old != e && e.y.equals(old.y)) drop(old);
         } else if ("gph".equals(e.y)) { // only the newest picture of each group from each admin

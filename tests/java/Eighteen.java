@@ -94,14 +94,18 @@ final class Eighteen {
         PingTests.check(item(adm, m.node.id(), d.key()).optBoolean("pin"), "נעיצה: בפרטי שניהם יכולים");
     }
 
-    /** A picture that opens once: only in private, opened once, then gone from the phone that opened it. */
+    /** A picture that opens once: opened once, then gone from the phone that opened it (in a group: others still get it from there). */
     private static void once(String code) throws Exception {
         PingTests.Phone a = new PingTests.Phone(Keys.create(), code), b = new PingTests.Phone(Keys.create(), code);
         a.node.profile("א", ""); b.node.profile("ב", "");
         PingTests.meet(a, b, 400);
-        boolean notMain = false;
-        try { a.node.once(Node.MAIN, U.b64(new byte[3000])); } catch (IllegalStateException e) { notMain = true; }
-        PingTests.check(notMain, "חד-פעמית: רק בפרטי");
+        PingTests.Phone far = new PingTests.Phone(Keys.create(), code);
+        far.node.profile("ג", "");
+        Env all = a.node.once(Node.MAIN, U.b64(new byte[3000]));
+        PingTests.meet(a, b, 400);
+        boolean had = b.node.image(all.key()) != null && b.node.openedOnce(all.key()) && b.node.image(all.key()) == null;
+        PingTests.meet(b, far, 400);
+        PingTests.check(had && far.node.image(all.key()) != null, "חד-פעמית בקבוצה: כל אחד פותח פעם אחת, ומי שפתח עדיין מעביר הלאה");
         Env o = a.node.once(b.node.id(), U.b64(new byte[3000]));
         PingTests.meet(a, b, 400);
         JSONObject got = item(b, a.node.id(), o.key());

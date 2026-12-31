@@ -184,21 +184,23 @@ final class Node {
         return writeInChat(chat, "post", "dm", "gm", new JSONObject().put("x", whole(caption)).put("i", gif).put("gif", true));
     }
 
-    /** A picture that opens once, only in a private chat. */
+    /** A picture that opens once (for each one who gets it). */
     Env once(String chat, String img) throws Exception {
-        if (MAIN.equals(chat) || chat == null || chat.startsWith("g:")) throw new IllegalStateException("private only");
         if (img == null || img.isEmpty() || img.length() > MAX_IMAGE_B64) throw new IllegalStateException("bad picture");
         checkCanSend(chat);
         return writeInChat(chat, "post", "dm", "gm", new JSONObject().put("x", "").put("i", img).put("once", true));
     }
 
-    /** I opened a picture that opens once: its content is erased from this phone, and it shows "נפתחה". */
+    /**
+     * I opened a picture that opens once: it shows "נפתחה" and doesn't open again. A private one is erased from this
+     * phone; one of a group stays locked in the file, because others may still get it from this phone.
+     */
     synchronized boolean openedOnce(String key) {
         Env e = byKey(key);
         JSONObject c = e == null ? null : decode(e);
-        if (e == null || !"dm".equals(e.y) || !keys.id.equals(e.o) || (c != null && !c.optBoolean("once")) || (c == null && !e.cut)) return false;
+        if (e == null || e.a.equals(keys.id) || !("dm".equals(e.y) || "gm".equals(e.y) || "post".equals(e.y)) || (c != null && !c.optBoolean("once")) || (c == null && !e.cut)) return false;
         onceOpened.add(key);
-        store.erase(key);
+        if ("dm".equals(e.y)) store.erase(key);
         return true;
     }
 
@@ -370,6 +372,13 @@ final class Node {
     Env ban(String user, boolean on) throws Exception {
         if (!amAdmin()) throw new IllegalStateException("not admin");
         return write(on ? "ban" : "unban", "", net.key, new JSONObject().put("u", user));
+    }
+
+    /** Deletes a person from the network, with their messages and chats on every phone. There is no way back. */
+    Env wipe(String user) throws Exception {
+        if (!amAdmin()) throw new IllegalStateException("not admin");
+        if (user == null || user.isEmpty() || user.equals(keys.id)) throw new IllegalStateException("not this one");
+        return write("ban", "", net.key, new JSONObject().put("u", user).put("del", true));
     }
 
     /** A red heart on a status (on = false takes it back). Everyone can count them; its owner sees who. */
@@ -765,7 +774,7 @@ final class Node {
     /** The picture of a message, status or profile (Base64 JPEG), read only when a screen shows it. */
     String image(String key) {
         Env e = byKey(key);
-        return e == null ? null : e.picture(keyOf(e));
+        return e == null || onceOpened.contains(key) ? null : e.picture(keyOf(e));
     }
 
     /** Which chat an envelope belongs to, from my point of view (null = not a chat message, or not for me). */
@@ -898,6 +907,7 @@ final class Node {
         for (JSONObject p : people.values()) {
             String id = p.getString("id");
             if (p.optString("n").isEmpty() && !id.equals(keys.id)) continue;
+            if (store.isWiped(id) && !id.equals(keys.id)) continue;
             if (store.isBanned(id) && !iAmAdmin) continue;
             p.put("ban", store.isBanned(id)).put("adm", id.equals(admin)).put("me", id.equals(keys.id));
             if (frozen.containsKey(id)) p.put("frz", true).put("to", frozen.get(id));
@@ -922,7 +932,9 @@ final class Node {
         JSONArray groupsOut = new JSONArray();
         for (Group gr : gs.values()) {
             if (!gr.members.contains(keys.id)) continue;
-            groupsOut.put(new JSONObject().put("id", "g:" + gr.id).put("n", gr.name).put("m", new JSONArray(gr.members)).put("ad", new JSONArray(gr.admins))
+            JSONArray members = new JSONArray();
+            for (String m : gr.members) if (!store.isWiped(m)) members.put(m);
+            groupsOut.put(new JSONObject().put("id", "g:" + gr.id).put("n", gr.name).put("m", members).put("ad", new JSONArray(gr.admins))
                 .put("by", gr.by).put("created", gr.created).put("left", new JSONArray(gr.left)).put("ph", gr.ph).put("w", gr.onlyAdmins ? "ad" : ""));
         }
 
@@ -1079,7 +1091,7 @@ final class Node {
                 }
                 if (c.optBoolean("img") && c.has("fn")) m.put("img", false).put("fn", clip(c.optString("fn"), 80)).put("fs", c.optInt("fs"));
                 if (c.optBoolean("img") && c.optBoolean("gif")) m.put("gif", true);
-                if (c.optBoolean("img") && c.optBoolean("once") && "dm".equals(e.y)) m.put("once", true).put("img", false);
+                if (c.optBoolean("img") && c.optBoolean("once")) m.put("once", true).put("img", false);
                 if (c.optJSONArray("po") != null) {
                     JSONArray po0 = c.optJSONArray("po"), po = new JSONArray();
                     for (int j = 0; j < po0.length() && j < 10; j++) po.put(clip(po0.optString(j), 80)); // a changed app can't make the screen heavy
