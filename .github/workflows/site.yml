@@ -81,4 +81,4 @@ jobs:
           done
           B=https://luach-sport.github.io/ping
           code() { curl -s -o /dev/null -w '%{http_code}' "$1"; }
-          echo "::notice title=live::updated=$([ "$LIVE" = "${GITHUB_RUN_ID}" ] && echo yes || echo no) page=$(code $B/) og=$(code $B/og.jpg) shot=$(code $B/shots/board.jpg) css=$(code $B/css/brand.css) kit=$(code $B/kit/css/hero.css) version=[$(curl -s $B/ | grep -o 'גרסה [0-9.]*' | head -1)]"
+          echo "::notice title=live::updated=$([ "$LIVE" = "${GITHUB_RUN_ID}" ] && echo yes || echo no) page=$(code $B/) og=$(code $B/og.jpg) shot=$(code $B/shots/info.jpg) css=$(code $B/css/brand.css) kit=$(code $B/kit/css/hero.css) version=[$(curl -s $B/ | grep -o 'גרסה [0-9.]*' | head -1)]"
