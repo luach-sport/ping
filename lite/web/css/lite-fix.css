@@ -16,3 +16,7 @@ svg[aria-label^="הודעה עוברת"] { height: 118px; }
 .viewer { display: block; }
 .viewer img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; margin: auto; }
 .reply-box img { width: auto; max-width: 60px; }
+
+/* an empty screen: the picture above the words, both in the middle */
+.empty { display: block; text-align: center; padding: 26px 20px; }
+.empty > .i:first-child { display: block; width: 44px; height: 44px; margin: 0 auto 10px; opacity: .5; }

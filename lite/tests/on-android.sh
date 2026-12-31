@@ -54,7 +54,7 @@ tap 150 250; shot 14-chat 3
 tap 130 295; sleep 1
 adb shell input text "Shalom"
 shot 15-writing
-key 20 23 # the arrow to "send", OK
+key 20 20 20 23 # the arrow to "send", OK
 shot 16-sent 3
 key 4
 shot 17-list
