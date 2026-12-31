@@ -16,14 +16,14 @@
     T.D.image(k).then((url) => {
       if (!url) { T.toast('התמונה עוד לא הגיעה במלואה'); return; }
       T.N.call('secure', { on: true }).catch(() => null);
-      T.sheet('');
+      T.sheet('', seen); // however it closes (the button, the phone's "back"), it was seen
       T.$('#layer').innerHTML = '<div class="once-view"><img src="' + url + '" alt=""><div class="once-bar">' + T.ic('fire') + 'תמונה חד-פעמית: תימחק כשתסגור' +
         '<button class="btn small" data-act="onceClose">סגירה</button></div></div>';
       const b = T.$('#layer .once-bar .btn'); if (b) b.focus();
     });
   };
-  T.A.onceClose = () => {
-    T.closeSheet();
+  T.A.onceClose = () => T.closeSheet();
+  const seen = () => {
     delete T.D.images[T.onceShown];
     T.N.call('secure', { on: false }).catch(() => null);
     T.N.call('openedOnce', { k: T.onceShown }).then(() => T.R.refresh(), () => T.R.refresh());

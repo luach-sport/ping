@@ -123,8 +123,8 @@ final class Eighteen {
         good.node.profile("טוב", "");
         PingTests.meet(good, bad, 400);
         Object[] junk = { 123, "x", new JSONArray().put(-5).put("a").put(99999), new JSONObject().put("x", 1), JSONObject.NULL, true, "" };
-        String[] fields = { "x", "po", "pm", "pq", "mn", "q", "r", "e", "c", "g", "m", "ad", "k", "n", "on", "i", "img", "s", "ti", "tf", "pl", "w", "need", "bg", "ab", "fw", "vo", "sk", "once", "d" };
-        String[] types = { "prof", "post", "dm", "gm", "st", "del", "ban", "rc", "rd", "ed", "mny", "mnj", "brd", "rx", "lk", "gph", "vt", "grp", "gl", "sv", "pin", "bk", "zz" };
+        String[] fields = { "x", "po", "pm", "pq", "mn", "q", "r", "e", "c", "g", "m", "ad", "k", "n", "on", "i", "img", "s", "ti", "tf", "pl", "w", "need", "bg", "ab", "fw", "vo", "sk", "once", "d", "wv", "nm", "fn", "fs", "sty", "u", "to", "l", "h", "ex", "v" };
+        String[] types = { "prof", "post", "dm", "gm", "st", "del", "ban", "rc", "rd", "ed", "mny", "mnj", "brd", "rx", "lk", "gph", "vt", "grp", "gl", "sv", "pin", "bk", "gr", "frz", "pb", "cal", "prem", "zz" };
         Random rnd = new Random(7);
         int seq = 1;
         for (int round = 0; round < 6; round++) {

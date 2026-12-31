@@ -242,8 +242,14 @@ final class Mesh {
     /** The app went out of sight: a shared phone locks itself after two minutes. */
     void lockSoon(boolean hidden) {
         h.removeCallbacks(lockNow);
-        if (hidden && shared.on() && !shared.locked()) h.postDelayed(lockNow, 120_000);
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (hidden) {
+            hiddenAt = now;
+            if (shared.on() && !shared.locked()) h.postDelayed(lockNow, LOCK_AFTER);
+        } else if (hiddenAt > 0 && now - hiddenAt >= LOCK_AFTER && shared.on() && !shared.locked()) lockNow.run(); // the phone slept, and the timer with it
     }
+    private static final long LOCK_AFTER = 120_000;
+    private long hiddenAt;
 
     // ---------- the admin's count of hearts (Premium) ----------
     void premium(boolean atOnce) {

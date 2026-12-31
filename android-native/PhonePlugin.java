@@ -215,7 +215,9 @@ public abstract class PhonePlugin extends Plugin {
     }
 
     @PermissionCallback
-    private void backupFileGo(PluginCall call) {
+    private void backupFileGo(PluginCall call) { new Thread(() -> writeBackup(call), "ping-backup").start(); } // slow on purpose (the password), so never on the screen's thread
+
+    private void writeBackup(PluginCall call) {
         File f = null;
         try {
             f = mesh.backupFile(call.getString("password", ""));

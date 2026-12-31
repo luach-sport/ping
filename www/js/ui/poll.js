@@ -5,30 +5,44 @@
 
   const mine = (m) => { const v = (m.votes || []).filter((x) => x.u === T.D.view.me)[0]; return v ? v.c : []; };
 
+  const picked = {}; // poll → what I marked and haven't sent yet: a vote is final, so it takes a second tap
+
   /** Before I vote: only the answers (and how many voted). After I vote, or in my own poll: how many chose each one, in percent, like WhatsApp. */
   T.pollHtml = (m) => {
-    const votes = m.votes || [], my = mine(m), counts = m.po.map(() => 0);
+    const votes = m.votes || [], voted = mine(m), my = voted.length ? voted : picked[m.k] || [], counts = m.po.map(() => 0);
     votes.forEach((v) => v.c.forEach((i) => { if (i < counts.length) counts[i]++; }));
-    const can = T.canReact(T.R.cur().p.id), show = my.length > 0 || m.mine || !can;
+    const can = T.canReact(T.R.cur().p.id), show = voted.length > 0 || m.mine || !can;
     const total = votes.length;
     return '<span class="poll' + (show ? ' shown' : '') + '"><b class="pq" dir="auto">' + T.ic('poll') + T.esc(m.pq || '') + '</b><small class="muted">' + (m.pm ? 'אפשר לבחור כמה תשובות' : 'בחירה של תשובה אחת') + '</small>' +
       m.po.map((o, i) => {
         const pc = total ? Math.round(counts[i] / total * 100) : 0;
-        return '<button class="po' + (my.indexOf(i) >= 0 ? ' on' : '') + '"' + (can ? ' data-act="pollVote"' : '') + ' data-k="' + T.esc(m.k) + '" data-i="' + i + '">' +
+        return '<button class="po' + (my.indexOf(i) >= 0 ? ' on' : '') + '"' + (can ? ' data-act="pollPick"' : '') + ' data-k="' + T.esc(m.k) + '" data-i="' + i + '">' +
           '<span class="box">' + (my.indexOf(i) >= 0 ? T.ic('check') : '') + '</span><span class="ot" dir="auto">' + T.esc(o) + '</span>' +
           (show ? '<span class="n">' + counts[i] + ' · ' + pc + '%</span><span class="bar"><i style="width:' + pc + '%"></i></span>' : '<span class="n"></span>') + '</button>';
       }).join('') +
+      (can && !voted.length ? (my.length ? '<button class="btn small po-go" data-act="pollVote" data-k="' + T.esc(m.k) + '">' + T.ic('check') + 'הצבעה</button>' : '') + '<small class="muted">אי אפשר לשנות אחרי שמצביעים</small>' : '') +
       '<button class="po-who" data-act="pollWho" data-k="' + T.esc(m.k) + '">' + (total ? T.plural(total, 'הצביע אחד', 'הצביעו') + (show ? ' · מי הצביע ולמה' : ' · הצביעו כדי לראות תוצאות') : 'עוד אין הצבעות') + '</button></span>';
   };
 
-  T.A.pollVote = (el) => {
+  T.A.pollPick = (el) => {
     if (T.justSwiped && T.justSwiped()) return;
     const m = T.chatItem(el.getAttribute('data-k')), i = +el.getAttribute('data-i');
     if (!m) return;
-    let my = mine(m).slice();
-    if (m.pm) my = my.indexOf(i) >= 0 ? my.filter((x) => x !== i) : my.concat([i]);
-    else my = my.length === 1 && my[0] === i ? [] : [i];
-    T.N.call('vote', { k: m.k, c: my }).then(() => T.R.refresh(), () => T.toast('לא הצלחתי להצביע'));
+    if (mine(m).length) { T.toast('כבר הצבעת, ואי אפשר לשנות'); return; }
+    const my = picked[m.k] || [];
+    picked[m.k] = my.indexOf(i) >= 0 ? my.filter((x) => x !== i) : m.pm ? my.concat([i]) : [i];
+    const box = el.closest('.poll'), at = document.activeElement === el;
+    box.insertAdjacentHTML('afterend', T.pollHtml(m));
+    const now = box.nextElementSibling;
+    box.remove();
+    if (at) T.$('[data-i="' + i + '"]', now).focus();
+    if (now.getBoundingClientRect().bottom > window.innerHeight - 70) now.scrollIntoView({ block: 'end' });
+  };
+  T.A.pollVote = (el) => {
+    const m = T.chatItem(el.getAttribute('data-k')), c = m && picked[m.k];
+    if (!c || !c.length) return;
+    el.disabled = true;
+    T.N.call('vote', { k: m.k, c }).then(() => { delete picked[m.k]; T.R.refresh(); }, (e) => { el.disabled = false; T.toast('לא הצלחתי להצביע: ' + T.why(e)); });
   };
 
   T.A.pollWho = (el) => {

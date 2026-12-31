@@ -402,7 +402,7 @@ final class Node {
         return writeInChat(chat, "post", "dm", "gm", c);
     }
 
-    /** My answers to a poll (empty = take my vote back). The last one counts. */
+    /** My answers to a poll. Once: a vote is final, so nobody sees the results and then changes it. */
     Env vote(String pollKey, List<Integer> choices) throws Exception {
         Env p = byKey(pollKey);
         JSONObject pc = p == null ? null : decode(p);
@@ -411,7 +411,13 @@ final class Node {
         JSONArray c = new JSONArray();
         int n = pc.getJSONArray("po").length();
         for (Integer i : choices) if (i != null && i >= 0 && i < n) c.put(i.intValue());
+        if (c.length() == 0) throw new IllegalStateException("empty");
         if (c.length() > 1 && !pc.optBoolean("pm")) throw new IllegalStateException("one answer");
+        for (Env e : store.all()) {
+            if (!"vt".equals(e.y) || !e.a.equals(keys.id)) continue;
+            JSONObject v = decode(e);
+            if (v != null && pollKey.equals(v.optString("r")) && v.optJSONArray("c") != null && v.optJSONArray("c").length() > 0) throw new IllegalStateException("voted");
+        }
         return writeInChat(chat, "vt", "vt", "vt", new JSONObject().put("r", pollKey).put("c", c));
     }
 
@@ -727,7 +733,7 @@ final class Node {
     }
 
     /** The key that really opens it (null = not for me); for group messages every key of the group is tried. */
-    private byte[] keyOf(Env e) {
+    byte[] keyOf(Env e) {
         byte[] exact = likelyKey(e);
         if (!toGroup(e) || (exact != null && e.content(exact) != null)) return exact;
         String[] g = groupOf(e);
@@ -1056,8 +1062,10 @@ final class Node {
                 if (target == null || !chat.equals(chatOf(target)) || store.isBanned(e.a)) continue;
                 Map<String, Object[]> byPerson = votes.get(r);
                 if (byPerson == null) { byPerson = new HashMap<>(); votes.put(r, byPerson); }
+                JSONArray ch = c.optJSONArray("c");
+                if (ch == null || ch.length() == 0) continue; // phones before 1.9 could take a vote back: the first one stays
                 Object[] was = byPerson.get(e.a);
-                if (was == null || (Long) was[1] <= e.t) byPerson.put(e.a, new Object[] { c.optJSONArray("c"), e.t });
+                if (was == null || (Integer) was[1] > e.s) byPerson.put(e.a, new Object[] { ch, e.s }); // the first vote counts, by the writer's own order
             } else if (chat.equals(chatOf(e)) && !silenced(e)) msgs.add(e);
         }
         Set<String> in = null;

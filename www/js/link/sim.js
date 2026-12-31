@@ -169,7 +169,7 @@
         case 'statusSeen': return {};
         case 'like': S.statuses.forEach((x) => { if (x.k === a.k) { x.likers = (x.likers || []).filter((u) => u !== me); if (a.on) x.likers.push(me); } }); changed(); return state();
         case 'poll': { const m = msg(a.chat, me, '📊 ' + a.x, 0, { pq: a.x, po: a.po, pm: !!a.pm }); m.t = m.r = Date.now(); m.votes = []; changed(); return state(); }
-        case 'vote': S.msgs.forEach((x) => { if (x.k === a.k) { x.votes = (x.votes || []).filter((v) => v.u !== me); if (a.c.length) x.votes.push({ u: me, c: a.c }); } }); changed(); return state();
+        case 'vote': S.msgs.forEach((x) => { if (x.k === a.k && !(x.votes || []).some((v) => v.u === me)) x.votes = (x.votes || []).concat([{ u: me, c: a.c }]); }); changed(); return state();
         case 'groupPhoto': S.groups.forEach((g) => { if (g.id === a.g) { g.ph = a.photo ? 'gph' + (S.seq++) : ''; if (a.photo) S.images[g.ph] = a.photo; } }); changed(); return state();
         case 'groupRules': S.groups.forEach((g) => { if (g.id === a.g) g.w = a.only ? 'ad' : ''; }); changed(); return state();
         case 'saveImage': return { ok: true };

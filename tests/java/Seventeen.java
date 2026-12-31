@@ -139,7 +139,11 @@ final class Seventeen {
         b.node.vote(p.key(), java.util.Arrays.asList(0));
         c.node.vote(p.key(), java.util.Arrays.asList(2));
         Thread.sleep(3);
-        c.node.vote(p.key(), java.util.Arrays.asList(0));
+        boolean again = false;
+        try { c.node.vote(p.key(), java.util.Arrays.asList(0)); } catch (IllegalStateException e) { again = "voted".equals(e.getMessage()); }
+        PingTests.check(again, "סקר: אי אפשר לשנות הצבעה");
+        // a phone with 1.8 can still send a changed vote, or take it back
+        c.node.write("vt", p.o, c.node.keyOf(p), new JSONObject().put("r", p.key()).put("c", new JSONArray().put(0)));
         boolean two = false;
         try { b.node.vote(p.key(), java.util.Arrays.asList(0, 1)); } catch (IllegalStateException e) { two = true; }
         PingTests.check(two, "סקר: בסקר של תשובה אחת אי אפשר לבחור שתיים");
@@ -148,11 +152,11 @@ final class Seventeen {
         JSONArray vs = m.getJSONArray("votes");
         int first = 0;
         for (int i = 0; i < vs.length(); i++) if (vs.getJSONObject(i).getJSONArray("c").getInt(0) == 0) first++;
-        PingTests.check(m.getJSONArray("po").length() == 3 && vs.length() == 2 && first == 2, "סקר: שני קולות ל\"אחרי שחרית\", ושינוי קול נספר פעם אחת");
+        PingTests.check(m.getJSONArray("po").length() == 3 && vs.length() == 2 && first == 1, "סקר: ההצבעה הראשונה נשארת, גם כשטלפון ישן שולח שינוי");
         Thread.sleep(3);
-        b.node.vote(p.key(), new java.util.ArrayList<Integer>());
+        b.node.write("vt", p.o, b.node.keyOf(p), new JSONObject().put("r", p.key()).put("c", new JSONArray()));
         PingTests.meet(b, a, 400);
-        PingTests.check(PingTests.find(a.node.chat(g, 50), p.key()).getJSONArray("votes").length() == 1, "סקר: ביטול הצבעה");
+        PingTests.check(PingTests.find(a.node.chat(g, 50), p.key()).getJSONArray("votes").length() == 2, "סקר: ביטול הצבעה מטלפון ישן לא נספר");
         boolean outsider = false;
         PingTests.Phone d = new PingTests.Phone(Keys.create(), code);
         PingTests.meet(a, d, 400);

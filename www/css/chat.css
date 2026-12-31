@@ -108,6 +108,7 @@
 .po .n { font-size: 0.85em; color: var(--muted); }
 .po .bar { grid-column: 2 / 4; display: flex; direction: rtl; height: 6px; border-radius: 3px; background: rgba(0, 0, 0, 0.08); overflow: hidden; }
 .po .bar i { display: block; height: 6px; background: var(--green); border-radius: 3px; }
+.poll .po-go { align-self: stretch; margin: 2px 0; }
 .po:focus { outline: 2px solid var(--primary); border-radius: 8px; }
 .po-who { border: 0; background: none; color: var(--primary-text); font: inherit; font-size: 0.85em; padding: 4px 0 0; border-top: 1px solid var(--line); cursor: pointer; }
 #po-opts { display: flex; flex-direction: column; gap: 6px; }
