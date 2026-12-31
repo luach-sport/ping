@@ -69,6 +69,8 @@ final class Backup {
     /** The restored identity goes on far ahead of anything the old phone may still have written. */
     static void goOn(Store store, Keys k) {
         int at = store.max(k.id);
-        store.jump(k.id, at, at + AHEAD, k.pubB64());
+        // and further with time, so an old backup that is brought back twice doesn't repeat numbers either
+        int more = (int) (Math.max(0, System.currentTimeMillis() - Keep.EPOCH) / 600_000 % 100_000);
+        store.jump(k.id, at, at + AHEAD + more, k.pubB64());
     }
 }

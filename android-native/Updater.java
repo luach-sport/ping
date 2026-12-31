@@ -117,7 +117,7 @@ final class Updater {
     }
 
     /** The newest version this phone has (the one it runs, or one it received and checked): what it sends to a friend. */
-    File shareFile() { return files.bestFile(); }
+    File shareFile() { return Trial.ON && files.readyVersion() <= files.installedVersion() ? null : files.bestFile(); }
 
     private int namedFor = -1;
     private String named = "";

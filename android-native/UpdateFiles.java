@@ -77,6 +77,7 @@ final class UpdateFiles implements Sync.Updates {
 
     @Override public synchronized String bestHash() {
         if (readyVersion() > installedVersion) return readyJ.optString("h");
+        if (Trial.ON) return ""; // a trial version isn't passed on
         if (installedHash == null && installedApk != null && installedApk.exists()) installedHash = hash(installedApk);
         return installedHash == null ? "" : installedHash;
     }

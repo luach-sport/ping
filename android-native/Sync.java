@@ -26,7 +26,11 @@ final class Sync {
         void finished(boolean ok, String why);
     }
 
-    interface Arrived { void got(List<Env> fresh, String fromUser); }
+    interface Arrived {
+        void got(List<Env> fresh, String fromUser);
+        /** That phone has my own chain up to this number (it said so, or everything up to it arrived there). */
+        default void has(String user, int upTo) { }
+    }
 
     /** New versions of the app (UpdateFiles); null = this meeting carries no updates. */
     interface Updates {
@@ -142,6 +146,7 @@ final class Sync {
         if ("vec".equals(t)) {
             JSONObject v = j.optJSONObject("v");
             if (!starter) sealed(vecMessage());
+            if (arrived != null && v != null) arrived.has(peerUser, v.optInt(me));
             sendMissing(v, j.optJSONObject("u"));
         } else if ("m".equals(t)) {
             JSONArray a = j.optJSONArray("m"), p = j.optJSONArray("p");
@@ -209,7 +214,10 @@ final class Sync {
         if (batch.length() > 0) sealed(new JSONObject().put("t", "m").put("m", batch).put("p", prevs));
         if (give.jumps.length() > 0) sealed(new JSONObject().put("t", "jump").put("j", give.jumps));
         sendUpdate(peerU);
-        sealed(new JSONObject().put("t", "end"));
+        int mine = peerVec == null ? 0 : peerVec.optInt(me);
+        for (Env e : give.envs) if (e.a.equals(me)) mine = Math.max(mine, e.s);
+        final int upTo = mine;
+        out.send(frame(SEALED, U.seal(sessionKey, U.utf(new JSONObject().put("t", "end").toString()))), () -> { if (arrived != null) arrived.has(peerUser, upTo); });
         sentEnd = true;
         if (gotEnd) stop(true, "done");
     }

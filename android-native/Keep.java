@@ -8,11 +8,14 @@ final class Keep {
     private Keep() { }
 
     static final long HOUR = 3600_000L, DAY = 24 * HOUR;
-    static final long STATUS = 25 * HOUR, PICTURE = 30 * DAY, TEXT = 60 * DAY, VIEWS = 3 * DAY;
+    /** A status is shown for 24 hours, and then stays in the "סטטוס" group until a week has passed. */
+    static final long STATUS = 7 * DAY + HOUR, PICTURE = 30 * DAY, TEXT = 60 * DAY, VIEWS = 3 * DAY;
     /** "Missing for a minyan" is over within hours; the admin's board stays a year (a new one replaces it on screen). */
     static final long MINYAN = 2 * DAY, BOARD = 365 * DAY;
     /** Receipts and deletions outlive the messages they talk about. */
     static final long RECEIPT = TEXT + 3 * DAY;
+    /** Hearts wait for the admin's phone to count them (Premium); "read in a group" is about new messages. */
+    static final long HEART = 60 * DAY, GROUP_READ = 14 * DAY, EVENT = 400 * DAY;
     /** The most this phone holds, even when everything is new: the oldest goes first. */
     static final int MAX_ITEMS = 15_000;
     /** No more than this from one person (the oldest go first): one person can't push out everyone else. */
@@ -25,8 +28,12 @@ final class Keep {
     /** How long an envelope lives; 0 = for good. */
     static long life(Env e) {
         switch (e.y) {
-            case "gen": case "prof": case "ban": case "unban": case "grp": case "gl": case "bk": case "gph": return 0;
-            case "st": case "lk": return STATUS;
+            case "gen": case "prof": case "ban": case "unban": case "grp": case "gl": case "bk": case "gph":
+            case "frz": case "pb": case "prem": return 0;
+            case "st": return STATUS;
+            case "lk": return HEART;
+            case "gr": return GROUP_READ;
+            case "cal": return EVENT;
             case "mny": case "mnj": return MINYAN;
             case "brd": return BOARD;
             case "sv": return VIEWS;

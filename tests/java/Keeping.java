@@ -57,8 +57,8 @@ final class Keeping {
         a.node.tidy(now);
         check(a.node.byKey(ed.key()) == null, "גם העריכות של הודעה שנמחקה נמחקות");
 
-        // a status after 24 hours, an old picture, an old text
-        Env st = old(a, "st", 26 * Keep.HOUR, new JSONObject().put("x", "סטטוס").put("i", img));
+        // a status after its week in the "סטטוס" group, an old picture, an old text
+        Env st = old(a, "st", 7 * Keep.DAY + 2 * Keep.HOUR, new JSONObject().put("x", "סטטוס").put("i", img));
         Env fresh = old(a, "st", 2 * Keep.HOUR, new JSONObject().put("x", "סטטוס חדש"));
         Env p31 = old(a, "post", 31 * Keep.DAY, new JSONObject().put("x", "").put("i", img));
         Env p29 = old(a, "post", 29 * Keep.DAY, new JSONObject().put("x", "").put("i", img));
@@ -67,7 +67,7 @@ final class Keeping {
         meet(a, b);
         check(b.node.byKey(st.key()) != null, "לפני הניקוי הכל עובר כרגיל");
         a.node.tidy(now);
-        check(a.node.byKey(st.key()) == null && a.node.byKey(fresh.key()) != null, "סטטוס שעברו לו 24 שעות נמחק באמת, וחדש נשאר");
+        check(a.node.byKey(st.key()) == null && a.node.byKey(fresh.key()) != null, "סטטוס שעבר לו שבוע נמחק באמת, וחדש נשאר");
         check(a.node.byKey(p31.key()) == null && a.node.byKey(p29.key()) != null, "תמונה נמחקת אחרי 30 יום");
         check(a.node.byKey(t31.key()) != null && a.node.byKey(t61.key()) == null, "הודעת טקסט נמחקת אחרי 60 יום");
         check(a.node.nameOf(a.node.id()).equals("א"), "השם נשאר תמיד");

@@ -150,7 +150,7 @@ final class Store {
     }
 
     private boolean deletes(Env e) {
-        return delByAuthor.contains(e.key()) || (delByAdmin.contains(e.key()) && ("post".equals(e.y) || "st".equals(e.y)));
+        return delByAuthor.contains(e.key()) || (delByAdmin.contains(e.key()) && ("post".equals(e.y) || "st".equals(e.y) || "cal".equals(e.y)));
     }
 
     /** What the store itself must do: know the admin and the blocked, delete what was deleted, keep one profile. */
@@ -161,7 +161,7 @@ final class Store {
             String u = c == null ? "" : c.optString("u", "");
             if (u.isEmpty() || u.equals(adminId)) return;
             if ("ban".equals(e.y)) banned.add(u); else banned.remove(u);
-        } else if ("prof".equals(e.y) || "bk".equals(e.y)) { // only the newest profile and backup of each person
+        } else if ("prof".equals(e.y) || "bk".equals(e.y) || "pb".equals(e.y) || "prem".equals(e.y)) { // only the newest profile, backup, phone book… of each person
             for (Env old : new ArrayList<>(chains.get(e.a).kept)) if (old != e && e.y.equals(old.y)) drop(old);
         } else if ("gph".equals(e.y)) { // only the newest picture of each group from each admin
             JSONObject c = e.content(net.key);
@@ -178,7 +178,7 @@ final class Store {
             else if (e.a.equals(adminId)) delByAdmin.add(key);
             Env target = byKey(key);
             if (target == null || target.cut || !deletes(target)) return;
-            if ("st".equals(target.y)) drop(target);
+            if ("st".equals(target.y) || "cal".equals(target.y)) drop(target);
             else { target.erase(); dirty = true; rev++; } // the chat still shows "a message was deleted"
         }
     }
@@ -350,6 +350,11 @@ final class Store {
 
     synchronized void write(Lines out) throws Exception {
         for (Env e : order) out.line(e.line());
+        chainLines(out);
+    }
+
+    /** How far each chain goes. */
+    synchronized void chainLines(Lines out) throws Exception {
         for (Chain c : chains.values()) out.line(new JSONObject().put("to", c.id).put("max", c.max).put("k", c.k));
     }
 

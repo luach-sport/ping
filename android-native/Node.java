@@ -16,12 +16,16 @@ import org.json.JSONObject;
  * Plain Java, no Android (tested on a PC).
  */
 final class Node {
-    static final int MAX_TEXT = 2000, MAX_IMAGE_B64 = 110_000, MAX_PHOTO_B64 = 40_000;
+    static final int MAX_TEXT = 50_000, MAX_IMAGE_B64 = 110_000, MAX_PHOTO_B64 = 40_000;
     /** A voice message (up to a minute) or a GIF: a bit more than a picture, still one envelope. */
     static final int MAX_MEDIA_B64 = 150_000;
+    /** A document: 100KB. */
+    static final int MAX_FILE_B64 = 136_600;
     /** Pictures that open once that I already opened (their content is gone from this phone). */
     final Set<String> onceOpened = new HashSet<>();
     static final long STATUS_LIFE = 24L * 3600 * 1000;
+    /** This long before it ends, a status also shows in the "סטטוס" group (not sooner: there are no hearts there). */
+    static final long TO_GROUP = 5 * 60_000L;
     static final String MAIN = "main";
 
     final Keys keys;
@@ -34,6 +38,8 @@ final class Node {
     final Map<String, Long> seenAt = new HashMap<>();
     /** While a phone waits for its backup it has a stand-in identity, which must not write anything. */
     volatile boolean waiting;
+    /** Only on the admin's phone: the hearts he counts. */
+    Premium premium;
     private final Map<String, JSONObject> seen = new HashMap<>();
     private final Set<String> undecodable = new HashSet<>();
     private Groups groups;
@@ -54,11 +60,11 @@ final class Node {
     // =====================================================================================================
     // writing
     // =====================================================================================================
-    private synchronized Env write(String type, String to, byte[] bodyKey, JSONObject content) {
+    synchronized Env write(String type, String to, byte[] bodyKey, JSONObject content) {
         if (store.isBanned(keys.id)) throw new IllegalStateException("blocked");
         if (waiting) throw new IllegalStateException("restoring");
         Env e = Env.make(keys, net, store.max(keys.id) + 1, System.currentTimeMillis(), type, to, bodyKey, content);
-        if (store.add(e, false) != Store.OK) throw new IllegalStateException("not added");
+        if (store.add(e, false) != Store.OK) throw new IllegalStateException("too big");
         return e;
     }
 
@@ -88,6 +94,13 @@ final class Node {
         long t = 0;
         for (Env e : store.all()) if ("bk".equals(e.y) && e.a.equals(keys.id)) t = Math.max(t, e.t);
         return t;
+    }
+
+    /** The number of my last backup in my chain (0 = none): a phone that has my chain up to it, has the backup. */
+    synchronized int backupSeq() {
+        int s = 0;
+        for (Env e : store.all()) if ("bk".equals(e.y) && e.a.equals(keys.id)) s = Math.max(s, e.s);
+        return s;
     }
 
     /** After a restore: everything that was already there counts as read. */
@@ -136,23 +149,46 @@ final class Node {
     }
 
     /** A voice message: AAC (m4a) in Base64, up to a minute. */
-    Env voice(String chat, String audio, int seconds) throws Exception {
-        if (audio == null || audio.isEmpty() || audio.length() > MAX_MEDIA_B64) throw new IllegalStateException("voice too big");
+    Env voice(String chat, String audio, int seconds) throws Exception { return voice(chat, audio, seconds, "", ""); }
+
+    /** wave = how loud it is along the way (one digit 0-9 for each bar); name = the name of a sound file ("" = recorded here). */
+    Env voice(String chat, String audio, int seconds, String wave, String name) throws Exception {
         checkCanSend(chat);
-        return writeInChat(chat, "post", "dm", "gm", new JSONObject().put("x", "").put("i", audio).put("vo", Math.max(1, Math.min(seconds, 60))));
+        return writeInChat(chat, "post", "dm", "gm", sound(audio, seconds, wave, name));
+    }
+
+    private static JSONObject sound(String audio, int seconds, String wave, String name) throws Exception {
+        if (audio == null || audio.isEmpty() || audio.length() > MAX_MEDIA_B64) throw new IllegalStateException("voice too big");
+        JSONObject c = new JSONObject().put("x", "").put("i", audio).put("vo", Math.max(1, Math.min(seconds, 60)));
+        if (wave(wave).length() > 0) c.put("wv", wave);
+        if (name != null && !clip(name, 80).isEmpty()) c.put("nm", clip(name, 80));
+        return c;
+    }
+
+    private static String wave(String w) { return w != null && w.matches("[0-9]{8,64}") ? w : ""; }
+
+    /** A small document (PDF, Word…), as it is. Only in a chat. */
+    Env file(String chat, String data, String name, String text) throws Exception {
+        if (data == null || data.isEmpty() || data.length() > MAX_FILE_B64) throw new IllegalStateException("file too big");
+        String n = clip(name, 80).replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_");
+        if (n.isEmpty() || n.toLowerCase(java.util.Locale.ROOT).endsWith(".apk")) throw new IllegalStateException("bad file");
+        checkCanSend(chat);
+        String x = whole(text);
+        return writeInChat(chat, "post", "dm", "gm", new JSONObject().put("x", x.isEmpty() ? "📄 " + n : x).put("i", data).put("fn", n).put("fs", data.length() / 4 * 3));
     }
 
     /** A moving GIF, as it is (small ones only). */
     Env gif(String chat, String gif, String caption) throws Exception {
         if (gif == null || gif.isEmpty() || gif.length() > MAX_MEDIA_B64) throw new IllegalStateException("gif too big");
         checkCanSend(chat);
-        return writeInChat(chat, "post", "dm", "gm", new JSONObject().put("x", clip(caption, MAX_TEXT)).put("i", gif).put("gif", true));
+        return writeInChat(chat, "post", "dm", "gm", new JSONObject().put("x", whole(caption)).put("i", gif).put("gif", true));
     }
 
     /** A picture that opens once, only in a private chat. */
     Env once(String chat, String img) throws Exception {
         if (MAIN.equals(chat) || chat == null || chat.startsWith("g:")) throw new IllegalStateException("private only");
         if (img == null || img.isEmpty() || img.length() > MAX_IMAGE_B64) throw new IllegalStateException("bad picture");
+        checkCanSend(chat);
         return writeInChat(chat, "post", "dm", "gm", new JSONObject().put("x", "").put("i", img).put("once", true));
     }
 
@@ -186,7 +222,7 @@ final class Node {
     static String kindOf(JSONObject c) {
         if (c == null) return "";
         if (c.has("sk")) return "🐧 מדבקה";
-        if (c.optInt("vo") > 0) return "🎤 הודעה קולית (" + c.optInt("vo") + " שניות)";
+        if (c.optInt("vo") > 0) return (c.has("nm") ? "🎵 " + clip(c.optString("nm"), 40) : "🎤 הודעה קולית") + " (" + c.optInt("vo") + " שניות)";
         if (c.optBoolean("once")) return "📷 תמונה חד-פעמית";
         if (c.optBoolean("gif")) return "GIF";
         return "";
@@ -219,7 +255,7 @@ final class Node {
         if (target == null || !target.a.equals(keys.id)) throw new IllegalStateException("not my message");
         String chat = chatOf(target);
         if (chat == null) throw new IllegalStateException("not a chat message");
-        String x = clip(text, MAX_TEXT);
+        String x = whole(text);
         if (x.isEmpty()) throw new IllegalStateException("empty");
         return writeInChat(chat, "ed", "ed", "ed", new JSONObject().put("r", key).put("x", x));
     }
@@ -239,9 +275,19 @@ final class Node {
         return writeInChat(chat, "rx", "rx", "rx", new JSONObject().put("r", key).put("e", em));
     }
 
-    Env status(String text, String img, int bg) throws Exception {
-        JSONObject c = content(text, img, MAX_IMAGE_B64).put("bg", bg);
+    Env status(String text, String img, int bg) throws Exception { return status(text, img, bg, null); }
+
+    /** style: how the text looks (Style); null = the usual. */
+    Env status(String text, String img, int bg, JSONObject style) throws Exception {
+        JSONObject c = content(text, img, MAX_IMAGE_B64).put("bg", bg), s = Style.clean(style);
+        if (s != null) c.put("sty", s);
         return write("st", "", net.key, c);
+    }
+
+    /** A status that plays: a sound of up to a minute. */
+    Env soundStatus(String text, String audio, int seconds, String wave, String name, int bg) throws Exception {
+        String x = whole(text);
+        return write("st", "", net.key, sound(audio, seconds, wave, name).put("x", x.isEmpty() ? "🎵 " + (clip(name, 80).isEmpty() ? "הקלטה" : clip(name, 80)) : x).put("bg", bg));
     }
 
     // ---------- "missing for a minyan" and the admin's board ----------
@@ -316,7 +362,7 @@ final class Node {
         Env target = byKey(key);
         if (target == null) throw new IllegalStateException("no such message");
         boolean mine = target.a.equals(keys.id);
-        boolean adminCan = amAdmin() && ("post".equals(target.y) || "st".equals(target.y));
+        boolean adminCan = amAdmin() && ("post".equals(target.y) || "st".equals(target.y) || "cal".equals(target.y));
         if (!mine && !adminCan) throw new IllegalStateException("not allowed");
         return write("del", "", net.key, new JSONObject().put("r", key));
     }
@@ -329,7 +375,7 @@ final class Node {
     /** A red heart on a status (on = false takes it back). Everyone can count them; its owner sees who. */
     Env like(String statusKey, boolean on) throws Exception {
         Env st = byKey(statusKey);
-        if (st == null || !"st".equals(st.y)) throw new IllegalStateException("no status");
+        if (st == null || !"st".equals(st.y) || System.currentTimeMillis() - st.t > STATUS_LIFE) throw new IllegalStateException("no status");
         return write("lk", "", net.key, new JSONObject().put("r", statusKey).put("on", on));
     }
 
@@ -362,7 +408,10 @@ final class Node {
 
     /** In a group where only the admins write, the others can't send (they can still react, vote and read). */
     private void checkCanSend(String chat) {
-        if (chat == null || !chat.startsWith("g:")) return;
+        if (chat == null) return;
+        Map<String, String> frozen = Frozen.of(this);
+        if (frozen.containsKey(keys.id) || frozen.containsKey(chat)) throw new IllegalStateException("frozen");
+        if (!chat.startsWith("g:")) return;
         Group gr = groups().get(chat.substring(2));
         if (gr != null && gr.onlyAdmins && !gr.admins.contains(keys.id)) throw new IllegalStateException("only admins");
     }
@@ -527,7 +576,7 @@ final class Node {
     }
 
     private static JSONObject content(String text, String img, int maxImg) throws Exception {
-        String x = clip(text, MAX_TEXT);
+        String x = whole(text);
         if (img != null && !img.isEmpty() && img.length() > maxImg) throw new IllegalStateException("image too big");
         if (x.isEmpty() && (img == null || img.isEmpty())) throw new IllegalStateException("empty");
         JSONObject c = new JSONObject().put("x", x);
@@ -535,7 +584,14 @@ final class Node {
         return c;
     }
 
-    private static String clip(String s, int n) {
+    /** The whole text, or a clear "too long": never a silent cut. */
+    static String whole(String s) {
+        String x = s == null ? "" : s.trim();
+        if (x.length() > MAX_TEXT) throw new IllegalStateException("text too long");
+        return x;
+    }
+
+    static String clip(String s, int n) {
         s = s == null ? "" : s.trim();
         return s.length() > n ? s.substring(0, n) : s;
     }
@@ -758,7 +814,9 @@ final class Node {
         for (Env e : store.all()) {
             JSONObject p = people.get(e.a);
             if (p == null) { p = new JSONObject().put("id", e.a).put("n", "").put("c", "").put("ab", "").put("t", 0L).put("ph", ""); people.put(e.a, p); }
-            if (e.t > p.optLong("t")) p.put("t", e.t);
+            // "last active": only what the person did. What a phone sends by itself (✓✓ that a message arrived, the hearts the
+            // admin's phone counts) also happens while its owner sleeps; and a clock that runs ahead must not say "now".
+            if (!"rc".equals(e.y) && !"prem".equals(e.y) && place(e) > p.optLong("t")) p.put("t", place(e));
             JSONObject c = decode(e);
             if (c == null) continue;
             switch (e.y) {
@@ -796,14 +854,17 @@ final class Node {
                 default: break;
             }
         }
+        JSONArray old = new JSONArray();
         for (Env e : store.all()) {
-            if (!"st".equals(e.y) || now - e.t > STATUS_LIFE || deleted.contains(e.key())) continue;
+            if (!"st".equals(e.y) || deleted.contains(e.key())) continue;
             if (store.isBanned(e.a) && !iAmAdmin) continue;
             JSONObject c = decode(e);
             if (c == null) continue;
+            if (now - e.t > STATUS_LIFE - TO_GROUP) old.put(statusItem(e, c).put("a", e.a)); // the "סטטוס" group
+            if (now - e.t > STATUS_LIFE) continue;
             JSONArray l = statuses.get(e.a);
             if (l == null) { l = new JSONArray(); statuses.put(e.a, l); }
-            JSONObject item = new JSONObject().put("k", e.key()).put("t", e.t).put("x", c.optString("x")).put("img", c.optBoolean("img")).put("bg", c.optInt("bg"));
+            JSONObject item = statusItem(e, c);
             Map<String, Object[]> lm0 = likes.get(e.key());
             JSONArray likers = new JSONArray();
             if (lm0 != null) for (Map.Entry<String, Object[]> lk : lm0.entrySet()) if ((Boolean) lk.getValue()[0] && !store.isBanned(lk.getKey())) likers.put(lk.getKey());
@@ -832,12 +893,14 @@ final class Node {
             }
         }
 
+        Map<String, String> frozen = Frozen.of(this);
         JSONArray pl = new JSONArray();
         for (JSONObject p : people.values()) {
             String id = p.getString("id");
             if (p.optString("n").isEmpty() && !id.equals(keys.id)) continue;
             if (store.isBanned(id) && !iAmAdmin) continue;
             p.put("ban", store.isBanned(id)).put("adm", id.equals(admin)).put("me", id.equals(keys.id));
+            if (frozen.containsKey(id)) p.put("frz", true).put("to", frozen.get(id));
             pl.put(p);
         }
 
@@ -869,7 +932,16 @@ final class Node {
         return new JSONObject().put("me", keys.id).put("admin", admin == null ? (iAmAdmin ? keys.id : "") : admin)
             .put("amAdmin", iAmAdmin).put("banned", store.isBanned(keys.id)).put("netName", netName)
             .put("backupAt", backupAt()).put("people", pl).put("chats", chats).put("groups", groupsOut).put("statuses", st).put("count", store.count())
+            .put("old", old).put("info", Info.view(this)).put("premium", Premium.view(this)).put("backupSeq", backupSeq())
             .put("extra", boardAndMinyans(deleted, now));
+    }
+
+    private static JSONObject statusItem(Env e, JSONObject c) throws Exception {
+        JSONObject o = new JSONObject().put("k", e.key()).put("t", e.t).put("x", c.optString("x")).put("img", c.optBoolean("img")).put("bg", c.optInt("bg"));
+        JSONObject s = Style.clean(c.optJSONObject("sty"));
+        if (s != null) o.put("sty", s);
+        if (c.optBoolean("img") && c.optInt("vo") > 0) o.put("img", false).put("vo", Math.min(60, c.optInt("vo"))).put("wv", wave(c.optString("wv"))).put("nm", clip(c.optString("nm"), 80));
+        return o;
     }
 
     /** message key → its latest text, from its author's edits ("ed"). */
@@ -976,6 +1048,9 @@ final class Node {
                 if (was == null || (Long) was[1] <= e.t) byPerson.put(e.a, new Object[] { c.optJSONArray("c"), e.t });
             } else if (chat.equals(chatOf(e)) && !silenced(e)) msgs.add(e);
         }
+        Set<String> in = null;
+        if (chat.startsWith("g:")) { Group g = groups().get(chat.substring(2)); in = g == null ? new HashSet<String>() : g.members; }
+        Map<String, Map<String, Long>> readers = in == null ? new HashMap<String, Map<String, Long>>() : Reads.of(this, "r"), hearers = MAIN.equals(chat) ? new HashMap<String, Map<String, Long>>() : Reads.of(this, "h");
         java.util.Collections.sort(msgs, (x, y) -> Long.compare(place(x), place(y))); // by time, also what came late
         Map<String, String> ed = edits();
         JSONArray out = new JSONArray();
@@ -989,6 +1064,7 @@ final class Node {
                 .put("nw", !e.a.equals(keys.id) && isNew(e, chat))
                 .put("ban", store.isBanned(e.a)).put("got", got.contains(e.key())).put("read", read.contains(e.key()));
             if (e.key().equals(pinned)) m.put("pin", true);
+            if (e.a.equals(keys.id) && in != null) m.put("rds", Reads.list(readers.get(e.key()), in));
             if (opened) { out.put(m.put("once", true).put("opened", true).put("x", "").put("img", false)); continue; }
             if (!del && c != null) {
                 m.put("x", ed.containsKey(e.key()) ? ed.get(e.key()) : c.optString("x")).put("img", c.optBoolean("img")).put("ed", ed.containsKey(e.key()));
@@ -996,7 +1072,12 @@ final class Node {
                 if (c.optBoolean("fw")) m.put("fw", true);
                 String sk = c.optString("sk", "");
                 if (sk.matches("[a-z0-9-]{1,24}")) m.put("sk", sk);
-                if (c.optBoolean("img") && c.optInt("vo") > 0) m.put("vo", Math.min(60, c.optInt("vo"))).put("img", false);
+                if (c.optBoolean("img") && c.optInt("vo") > 0) {
+                    m.put("vo", Math.min(60, c.optInt("vo"))).put("img", false).put("wv", wave(c.optString("wv")));
+                    if (c.has("nm")) m.put("nm", clip(c.optString("nm"), 80));
+                    if (e.a.equals(keys.id)) m.put("hrd", Reads.list(hearers.get(e.key()), in));
+                }
+                if (c.optBoolean("img") && c.has("fn")) m.put("img", false).put("fn", clip(c.optString("fn"), 80)).put("fs", c.optInt("fs"));
                 if (c.optBoolean("img") && c.optBoolean("gif")) m.put("gif", true);
                 if (c.optBoolean("img") && c.optBoolean("once") && "dm".equals(e.y)) m.put("once", true).put("img", false);
                 if (c.optJSONArray("po") != null) {
@@ -1020,8 +1101,8 @@ final class Node {
                 String q = c.optString("q", "");
                 Env qe = q.isEmpty() ? null : byKey(q);
                 JSONObject qc = qe == null ? null : decode(qe);
-                if (qc != null && !deleted.contains(q)) m.put("q", new JSONObject().put("k", q).put("a", qe.a).put("x", ed.containsKey(q) ? ed.get(q) : qc.optString("x")).put("img", qc.optBoolean("img"))
-                    .put("st", "st".equals(qe.y)).put("bg", qc.optInt("bg")));
+                if (qc != null && !deleted.contains(q)) m.put("q", new JSONObject().put("k", q).put("a", qe.a).put("x", ed.containsKey(q) ? ed.get(q) : qc.optString("x")).put("img", qc.optBoolean("img") && !qc.has("vo") && !qc.has("fn"))
+                    .put("st", "st".equals(qe.y)).put("bg", qc.optInt("bg")).put("t", qe.t));
                 Map<String, Object[]> rs = reactions.get(e.key());
                 if (rs != null) {
                     JSONArray rx = new JSONArray();
