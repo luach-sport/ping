@@ -22,6 +22,7 @@ public class Nap extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent i) {
         Mesh m = Mesh.get(c);
+        if (Morning.ACTION.equals(i.getAction())) m.morning();
         if (!m.joined() || !m.wantsRunning() || !Phone.blePermsOk(c)) return;
         if (!MeshService.running()) MeshService.start(c);
         else m.wake();

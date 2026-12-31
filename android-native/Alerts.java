@@ -21,7 +21,7 @@ import org.json.JSONObject;
  */
 final class Alerts {
     static final String CH_RUN = "run", CH_NEW = "new", CH_UPD = "upd";
-    static final int ID_RUN = 1, ID_UPDATE = 5, ID_UPDATE_PROGRESS = 6, ID_MINYAN = 7, ID_BOARD = 8, ID_TEST = 9;
+    static final int ID_RUN = 1, ID_UPDATE = 5, ID_UPDATE_PROGRESS = 6, ID_CALENDAR = 7, ID_TEST = 9;
     static final String EXTRA_CHAT = "ping_chat", REPLY_KEY = "ping_reply";
 
     /** chat → the last lines shown in its notification (cleared when the chat is read). */
@@ -87,11 +87,12 @@ final class Alerts {
     static void arrived(Context c, Mesh m, List<Env> fresh) {
         Node node = m.node;
         if (node == null) return;
+        forOthers(c, m, node, fresh);
+        if (m.locked()) return;
         String me = node.id();
         Map<String, Boolean> touched = new HashMap<>();
         for (Env e : fresh) {
             if (me.equals(e.a) || node.store.isBanned(e.a)) continue;
-            if ("mny".equals(e.y) || "brd".equals(e.y)) { if (!MainActivity.visible) board(c, node, e); continue; }
             if ("rx".equals(e.y)) { reaction(node, e, me, touched); continue; }
             if (!"post".equals(e.y) && !"dm".equals(e.y) && !"gm".equals(e.y)) continue;
             String chat = node.chatOf(e);
@@ -143,26 +144,39 @@ final class Alerts {
         if (!touched.containsKey(chat)) touched.put(chat, false);
     }
 
-    /** Someone is missing for a minyan, or the admin changed the board. */
+    /** Today's events from the "מידע" tab. */
     @SuppressWarnings("deprecation")
-    private static void board(Context c, Node node, Env e) {
-        JSONObject x = node.decode(e);
-        if (x == null) return;
-        String title, text;
-        if ("mny".equals(e.y)) {
-            long w = x.optLong("w");
-            if (w < System.currentTimeMillis() - 30 * 60_000L) return;
-            java.util.Calendar cal = java.util.Calendar.getInstance();
-            cal.setTimeInMillis(w);
-            String at = String.format(java.util.Locale.ROOT, "%d:%02d", cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE));
-            title = "חסרים " + x.optInt("need") + " ל" + (x.optString("tf").isEmpty() ? "מניין" : x.optString("tf"));
-            text = x.optString("pl") + " · " + at + " · לחיצה להצטרפות";
-        } else { title = "המנהל עדכן את לוח המודעות"; text = "זמנים, סדרים והודעות. לחיצה לפתיחה"; }
-        Notification.Builder b = builder(c, CH_NEW).setContentTitle(title).setContentText(text).setAutoCancel(true)
-            .setContentIntent(openApp(c, "board"));
+    static void calendar(Context c, String events) {
+        String first = events.replace("\n", " · ");
+        Notification.Builder b = builder(c, CH_NEW).setContentTitle("📅 היום בלוח השנה").setContentText(first)
+            .setStyle(new Notification.BigTextStyle().bigText(events)).setAutoCancel(true).setContentIntent(openApp(c, "info"));
         if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
-        try { nm(c).notify("mny".equals(e.y) ? ID_MINYAN : ID_BOARD, b.build()); } catch (Exception ignored) { }
+        try { nm(c).notify(ID_CALENDAR, b.build()); } catch (Exception ignored) { }
     }
+
+    /** A shared phone: something new for an account that isn't open now. Only for whom, never what it says. */
+    @SuppressWarnings("deprecation")
+    private static void forOthers(Context c, Mesh m, Node node, List<Env> fresh) {
+        java.util.Set<String> ids = m.closedAccounts(), to = new java.util.LinkedHashSet<>();
+        if (ids.isEmpty()) return;
+        for (Env e : fresh) {
+            if (node.store.isBanned(e.a)) continue;
+            if ("dm".equals(e.y) && ids.contains(e.o)) to.add(e.o);
+            else if ("gm".equals(e.y)) {
+                String chat = node.chatOf(e);
+                Node.Group g = chat == null ? null : node.groups().get(chat.substring(2));
+                if (g != null) for (String id : ids) if (g.members.contains(id) && !id.equals(e.a)) to.add(id);
+            }
+        }
+        for (String id : to) {
+            Notification.Builder b = builder(c, CH_NEW).setContentTitle("הודעה חדשה ל" + m.accountName(id))
+                .setContentText("נכנסים עם הקוד כדי לקרוא").setAutoCancel(true).setOnlyAlertOnce(true).setContentIntent(openApp(c, null));
+            if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
+            try { nm(c).notify("acct", chatId(id), b.build()); } catch (Exception ignored) { }
+        }
+    }
+
+    static void clearAccount(Context c, String id) { try { nm(c).cancel("acct", chatId(id)); } catch (Exception ignored) { } }
 
     /** Draws a chat's notification. alert=false after replying from it (no sound, just the new state). */
     @SuppressWarnings("deprecation")

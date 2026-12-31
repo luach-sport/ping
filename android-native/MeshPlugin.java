@@ -3,7 +3,6 @@ package com.luachsport.ping;
 import android.Manifest;
 import android.os.Build;
 import com.getcapacitor.JSObject;
-import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
@@ -21,9 +20,7 @@ import org.json.JSONObject;
     @Permission(alias = "storage", strings = { "android.permission.WRITE_EXTERNAL_STORAGE" }),
     @Permission(alias = "mic", strings = { "android.permission.RECORD_AUDIO" })
 })
-public class MeshPlugin extends Plugin {
-    private Mesh mesh;
-
+public class MeshPlugin extends PhonePlugin {
     @Override
     public void load() {
         mesh = Mesh.get(getContext());
@@ -36,22 +33,13 @@ public class MeshPlugin extends Plugin {
         if (mesh.joined() && mesh.wantsRunning() && Phone.blePermsOk(getContext())) MeshService.start(getContext());
     }
 
-    private static JSObject js(JSONObject o) {
-        try { return new JSObject(o.toString()); } catch (Exception e) { return new JSObject(); }
-    }
-
-    private void fail(PluginCall call, Exception e) {
-        String m = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-        call.reject(m);
-    }
-
     @PluginMethod public void state(PluginCall call) { call.resolve(js(mesh.state())); }
 
     @PluginMethod public void env(PluginCall call) { call.resolve(js(Phone.env(getContext()))); }
 
     @PluginMethod public void view(PluginCall call) {
         try {
-            if (mesh.node == null) { call.resolve(new JSObject()); return; }
+            if (mesh.node == null || mesh.locked()) { call.resolve(new JSObject()); return; }
             call.resolve(js(mesh.node.view()));
         } catch (Exception e) { fail(call, e); }
     }
@@ -111,15 +99,6 @@ public class MeshPlugin extends Plugin {
         act(call, () -> mesh.node.send(call.getString("chat", ""), call.getString("x", ""), call.getString("i", null), call.getString("q", null),
             call.getArray("mn") == null ? null : list(call.getArray("mn"))));
     }
-
-    @PluginMethod public void minyan(PluginCall call) {
-        act(call, () -> mesh.node.minyan(call.getString("tf", ""), call.getString("pl", ""), call.getLong("w", System.currentTimeMillis()),
-            call.getInt("need", 1), call.getString("x", "")));
-    }
-
-    @PluginMethod public void joinMinyan(PluginCall call) { act(call, () -> mesh.node.joinMinyan(call.getString("k", ""), call.getBoolean("on", true))); }
-
-    @PluginMethod public void board(PluginCall call) { act(call, () -> mesh.node.board(call.getArray("s"))); }
 
     @PluginMethod public void react(PluginCall call) { act(call, () -> mesh.node.react(call.getString("k", ""), call.getString("e", ""))); }
     @PluginMethod public void openNotifSettings(PluginCall call) { screen(call, Phone.openNotifSettings(getActivity())); }
@@ -204,8 +183,6 @@ public class MeshPlugin extends Plugin {
     }
 
     // ---------- voice messages ----------
-    private final Voice voice = new Voice();
-
     @PluginMethod public void voiceStart(PluginCall call) {
         if (getPermissionState("mic") != com.getcapacitor.PermissionState.GRANTED) { requestPermissionForAlias("mic", call, "voiceGo"); return; }
         voiceGo(call);
@@ -223,7 +200,8 @@ public class MeshPlugin extends Plugin {
         JSObject r = new JSObject();
         if (v == null || !call.getBoolean("send", true)) { r.put("sent", false); call.resolve(r); return; }
         try {
-            mesh.node.voice(call.getString("chat", ""), (String) v[0], (Integer) v[1]);
+            if (mesh.locked()) throw new IllegalStateException("locked");
+            mesh.node.voice(call.getString("chat", ""), (String) v[0], (Integer) v[1], (String) v[2], "");
             mesh.changed();
             r.put("sent", true);
             r.put("s", v[1]);
@@ -231,7 +209,7 @@ public class MeshPlugin extends Plugin {
         } catch (Exception e) { fail(call, e); }
     }
 
-    @PluginMethod public void voiceFwd(PluginCall call) { act(call, () -> mesh.node.voice(call.getString("chat", ""), call.getString("i", ""), call.getInt("s", 1))); }
+    @PluginMethod public void voiceFwd(PluginCall call) { act(call, () -> mesh.node.voice(call.getString("chat", ""), call.getString("i", ""), call.getInt("s", 1), call.getString("wv", ""), call.getString("nm", ""))); }
 
     @PluginMethod public void voiceCancel(PluginCall call) { voice.cancel(); call.resolve(); }
 
@@ -259,7 +237,7 @@ public class MeshPlugin extends Plugin {
     }
 
     @PluginMethod public void status(PluginCall call) {
-        act(call, () -> mesh.node.status(call.getString("x", ""), call.getString("i", null), call.getInt("bg", 0)));
+        act(call, () -> mesh.node.status(call.getString("x", ""), call.getString("i", null), call.getInt("bg", 0), call.getObject("sty")));
     }
 
     @PluginMethod public void statusSeen(PluginCall call) {
@@ -295,26 +273,9 @@ public class MeshPlugin extends Plugin {
 
     @PluginMethod public void leaveGroup(PluginCall call) { act(call, () -> mesh.node.leaveGroup(call.getString("g", "").replaceFirst("^g:", ""))); }
 
-    private static List<String> list(com.getcapacitor.JSArray a) {
-        List<String> l = new ArrayList<>();
-        for (int i = 0; a != null && i < a.length(); i++) l.add(a.optString(i));
-        return l;
-    }
-
     @PluginMethod public void del(PluginCall call) { act(call, () -> mesh.node.delete(call.getString("k", ""))); }
 
     @PluginMethod public void ban(PluginCall call) { act(call, () -> mesh.node.ban(call.getString("u", ""), call.getBoolean("on", true))); }
-
-    private interface Act { Object run() throws Exception; }
-
-    private void act(PluginCall call, Act a) {
-        try {
-            if (mesh.node == null) throw new IllegalStateException("not joined");
-            a.run();
-            mesh.changed();
-            call.resolve(js(mesh.state()));
-        } catch (Exception e) { fail(call, e); }
-    }
 
     @PluginMethod public void run(PluginCall call) {
         boolean on = call.getBoolean("on", true);
@@ -355,7 +316,10 @@ public class MeshPlugin extends Plugin {
     @PluginMethod public void openAppSettings(PluginCall call) { screen(call, Phone.openAppSettings(getActivity())); }
 
     @PluginMethod public void openUrl(PluginCall call) { screen(call, Phone.openUrl(getActivity(), call.getString("url", ""))); }
-    @PluginMethod public void shareApp(PluginCall call) { screen(call, Phone.shareApp(getActivity(), mesh.updater.shareFile(), mesh.updater.shareName())); }
+    @PluginMethod public void shareApp(PluginCall call) {
+        if (Trial.ON && mesh.updater.shareFile() == null) { call.reject("trial"); return; } // a trial stays on this phone
+        screen(call, Phone.shareApp(getActivity(), mesh.updater.shareFile(), mesh.updater.shareName()));
+    }
 
     @PluginMethod public void checkUpdate(PluginCall call) {
         mesh.updater.checkOnline(true);
@@ -375,11 +339,5 @@ public class MeshPlugin extends Plugin {
         MeshService.stop(getContext());
         mesh.h.postDelayed(this::ensureRunning, 800);
         call.resolve();
-    }
-
-    private void screen(PluginCall call, boolean ok) {
-        JSObject r = new JSObject();
-        r.put("ok", ok);
-        call.resolve(r);
     }
 }

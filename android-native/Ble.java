@@ -418,7 +418,7 @@ final class Ble {
                         // what this phone gives may still be on its way: hang up only when all of it arrived
                         box.whenEmpty(() -> { done = true; tell(true, why); m.h.postDelayed(() -> end(true, why), 300); });
                     }
-                }, m::arrived).withUpdates(m.updater.files);
+                }, m.arrived).withUpdates(m.updater.files);
                 sync.start();
             });
         }
@@ -555,7 +555,7 @@ final class Ble {
                         m.synced(p.sync.peerNode, p.sync.peerUser, ok, why);
                         synced(p.sync.peerNode, ok); // it just met me: no need to go back to it at once
                     }
-                }, m::arrived).withUpdates(m.updater.files);
+                }, m.arrived).withUpdates(m.updater.files);
             });
         }
 

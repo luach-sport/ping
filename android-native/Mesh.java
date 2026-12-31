@@ -46,6 +46,12 @@ final class Mesh {
     private final Map<String, JSONObject> peers = new HashMap<>();
     boolean canAdvertise = true;
     int syncs = 0;
+    private final Shared shared = new Shared(this);
+    /** What a meeting tells: new envelopes, and how much of my own the other phone has (who holds my backup). */
+    final Sync.Arrived arrived = new Sync.Arrived() {
+        @Override public void got(List<Env> fresh, String fromUser) { arrived(fresh, fromUser); }
+        @Override public void has(String user, int upTo) { holds(user, upTo); }
+    };
 
     static synchronized Mesh get(Context c) {
         if (one == null) one = new Mesh(c.getApplicationContext());
@@ -73,6 +79,7 @@ final class Mesh {
     // ---------- files ----------
     private void load() {
         try {
+            shared.load();
             JSONObject id = readJson("identity.json");
             if (id != null) keys = Keys.load(id.getString("priv"), id.getString("pub"));
             JSONObject n = readJson("net.json");
@@ -89,7 +96,9 @@ final class Mesh {
                         }
                     }
                 }
-                attach(new Node(keys, net, st));
+                Node n1 = new Node(keys, net, st);
+                n1.waiting = shared.on(); // a shared phone starts locked
+                attach(n1);
                 restoring = Backup.Lock.saved(prefs.getString("restore", null));
                 if (restoring != null) node.waiting = true;
             }
@@ -99,13 +108,15 @@ final class Mesh {
     private void attach(Node n) {
         node = n;
         try {
-            JSONObject r = new JSONObject(prefs.getString("readAt", "{}"));
+            JSONObject r = new JSONObject(prefs.getString(own("readAt"), "{}"));
             for (Iterator<String> it = r.keys(); it.hasNext(); ) { String k = it.next(); n.readAt.put(k, r.getLong(k)); }
-            org.json.JSONArray once = new org.json.JSONArray(prefs.getString("once", "[]"));
+            org.json.JSONArray once = new org.json.JSONArray(prefs.getString(own("once"), "[]"));
             for (int i = 0; i < once.length(); i++) n.onceOpened.add(once.optString(i));
-            JSONObject s = new JSONObject(prefs.getString("seenAt", "{}"));
+            JSONObject s = new JSONObject(prefs.getString(own("seenAt"), "{}"));
             for (Iterator<String> it = s.keys(); it.hasNext(); ) { String k = it.next(); n.seenAt.put(k, s.getLong(k)); }
         } catch (Exception ignored) { }
+        n.premium = new Premium(readJson("prem.json"));
+        Morning.set(ctx);
         n.store.setSink(new Store.Sink() {
             @Override public void appended(Env e) { append(e.line()); }
             @Override public void jumped(String a, int max, String k) { append(Store.jumpLine(a, max, k)); }
@@ -137,6 +148,8 @@ final class Mesh {
             try {
                 if (n.tidy(System.currentTimeMillis())) changed();
                 if (n.store.dirty()) rewrite(n.store);
+                premium(false);
+                Morning.check(ctx, n, prefs);
             } catch (Exception e) { android.util.Log.w("Ping", "tidy", e); }
             h.postDelayed(this, Keep.HOUR);
         }
@@ -155,7 +168,7 @@ final class Mesh {
         }
     }
 
-    private JSONObject readJson(String name) {
+    JSONObject readJson(String name) {
         File f = new File(dir, name);
         if (!f.exists()) return null;
         try (FileInputStream in = new FileInputStream(f)) {
@@ -166,7 +179,7 @@ final class Mesh {
         } catch (Exception e) { return null; }
     }
 
-    private void writeJson(String name, JSONObject j) throws Exception {
+    void writeJson(String name, JSONObject j) throws Exception {
         File tmp = new File(dir, name + ".tmp");
         try (FileOutputStream out = new FileOutputStream(tmp)) { out.write(j.toString().getBytes(StandardCharsets.UTF_8)); }
         if (!tmp.renameTo(new File(dir, name))) throw new IllegalStateException("save failed");
@@ -175,9 +188,133 @@ final class Mesh {
     private Keys identity() throws Exception {
         if (keys == null) {
             keys = Keys.create();
-            writeJson("identity.json", new JSONObject().put("priv", keys.privB64()).put("pub", keys.pubB64()));
+            saveIdentity(keys);
         }
         return keys;
+    }
+
+    void saveIdentity(Keys k) throws Exception {
+        writeJson("identity.json", new JSONObject().put("priv", k.privB64()).put("pub", k.pubB64()));
+        keys = k;
+    }
+
+    Keys savedIdentity() { return keys; }
+
+    void delete(String name) { new File(dir, name).delete(); }
+
+    // ---------- a shared phone (Shared) ----------
+    boolean locked() { return shared.locked(); }
+    java.util.Set<String> closedAccounts() { return shared.closed(); }
+    String accountName(String id) { return shared.name(id); }
+
+    /** Does something with the shared phone's accounts, one thing at a time. */
+    synchronized void accounts(java.util.concurrent.Callable<?> c) throws Exception { c.call(); changed(); }
+
+    Shared shared() { return shared; }
+
+    /** The settings that belong to one account carry its id on a shared phone. */
+    private String own(String key) { return own(key, shared.openId()); }
+    private static String own(String key, String id) { return id == null ? key : key + "." + id; }
+
+    void moveOwn(String from, String to) {
+        SharedPreferences.Editor e = prefs.edit();
+        for (String k : Shared.OWN) {
+            String v = prefs.getString(own(k, from), null);
+            e.remove(own(k, from));
+            if (v != null) e.putString(own(k, to), v);
+        }
+        e.apply();
+    }
+
+    void dropOwn(String id) {
+        SharedPreferences.Editor e = prefs.edit();
+        for (String k : Shared.OWN) e.remove(own(k, id));
+        e.apply();
+    }
+
+    /** From now on the phone is this account. */
+    void become(Node n) { attach(n); }
+
+    private final Runnable lockNow = () -> {
+        try { accounts(() -> { shared.lock(); return null; }); } catch (Exception e) { android.util.Log.w("Ping", "lock", e); }
+    };
+
+    /** The app went out of sight: a shared phone locks itself after two minutes. */
+    void lockSoon(boolean hidden) {
+        h.removeCallbacks(lockNow);
+        if (hidden && shared.on() && !shared.locked()) h.postDelayed(lockNow, 120_000);
+    }
+
+    // ---------- the admin's count of hearts (Premium) ----------
+    void premium(boolean atOnce) {
+        Node n = node;
+        if (n == null || n.waiting || n.premium == null || !n.amAdmin()) return;
+        try {
+            long now = System.currentTimeMillis();
+            boolean moved = n.premium.count(n, now);
+            boolean told = n.premium.tell(n, now, atOnce) != null;
+            if (moved || told || atOnce) { writeJson("prem.json", n.premium.saved()); changed(); }
+        } catch (Exception e) { android.util.Log.w("Ping", "premium", e); }
+    }
+
+    /** Eight in the morning. */
+    void morning() {
+        h.post(() -> { Morning.check(ctx, node, prefs); Morning.set(ctx); });
+    }
+
+    // ---------- who holds my backup ----------
+    private void holds(String user, int upTo) {
+        Node n = node;
+        if (n == null || n.waiting || user == null || user.equals(n.id()) || upTo <= 0) return;
+        try {
+            int seq = n.backupSeq();
+            if (seq == 0 || upTo < seq) return;
+            JSONObject j = new JSONObject(prefs.getString(own("holders"), "{}"));
+            if (j.optInt("s") != seq) j = new JSONObject().put("s", seq).put("u", new JSONObject());
+            if (j.getJSONObject("u").has(user)) return;
+            j.getJSONObject("u").put(user, System.currentTimeMillis());
+            prefs.edit().putString(own("holders"), j.toString()).apply();
+            changed();
+        } catch (Exception e) { android.util.Log.w("Ping", "holders", e); }
+    }
+
+    /** {person: when} of the newest backup. */
+    private JSONObject holders() {
+        try {
+            JSONObject j = new JSONObject(prefs.getString(own("holders"), "{}"));
+            if (j.optInt("s") == node.backupSeq() && j.optJSONObject("u") != null) return j.getJSONObject("u");
+        } catch (Exception ignored) { }
+        return new JSONObject();
+    }
+
+    // ---------- a backup file on the phone (BackupFile) ----------
+    /** Writes the account and the chats into a file, locked with the password. */
+    File backupFile(String password) throws Exception {
+        Node n = node;
+        if (n == null || n.waiting) throw new IllegalStateException("not joined");
+        JSONObject read = new JSONObject();
+        for (Map.Entry<String, Long> e : n.seenAt.entrySet()) read.put(e.getKey(), e.getValue());
+        File f = new File(ctx.getCacheDir(), "backup.ping");
+        try (java.io.BufferedOutputStream out = new java.io.BufferedOutputStream(new FileOutputStream(f), 64 * 1024)) {
+            BackupFile.write(out, password, n, read);
+        } catch (Exception e) { f.delete(); throw e; }
+        return f;
+    }
+
+    /** A phone that isn't in a network yet goes on from the file. */
+    synchronized void fromFile(java.io.InputStream in, String password) throws Exception {
+        if (node != null) throw new IllegalStateException("already in a network");
+        BackupFile.Opened o = BackupFile.read(new java.io.BufferedInputStream(in, 64 * 1024), password, new PicFiles(new File(dir, "pics")));
+        if (o == null) throw new IllegalArgumentException("wrong password");
+        saveIdentity(o.keys);
+        saveNet(o.net);
+        Node n = new Node(o.keys, o.net, o.store);
+        attach(n);
+        n.allRead(System.currentTimeMillis());
+        if (o.read != null) for (Iterator<String> it = o.read.keys(); it.hasNext(); ) { String k = it.next(); n.seenAt.put(k, o.read.optLong(k)); }
+        saveRead();
+        rewrite(o.store);
+        changed();
     }
 
     // ---------- joining ----------
@@ -233,8 +370,7 @@ final class Mesh {
         Keys k = Backup.find(n.store, l);
         if (k == null) return;
         try {
-            writeJson("identity.json", new JSONObject().put("priv", k.privB64()).put("pub", k.pubB64()));
-            keys = k;
+            saveIdentity(k);
             Backup.goOn(n.store, k);
             Node again = new Node(k, n.net, n.store);
             restoring = null;
@@ -268,7 +404,8 @@ final class Mesh {
         log = null;
         keys = null;
         restoring = null;
-        prefs.edit().remove("readAt").remove("seenAt").remove("once").remove("restore").apply();
+        shared.forget();
+        prefs.edit().remove("readAt").remove("seenAt").remove("once").remove("restore").remove("holders").remove("cal").apply();
         new PicFiles(new File(dir, "pics")).clear();
         File[] fs = dir.listFiles();
         if (fs != null) for (File f : fs) f.delete();
@@ -280,9 +417,9 @@ final class Mesh {
 
     /** The user saw a chat up to this time (kept for the unread counts, and "read" receipts for private chats). */
     void read(String chat, long upTo) throws Exception {
-        if (node == null) return;
+        if (node == null || node.waiting) return;
         node.markRead(chat, upTo);
-        if (!Node.MAIN.equals(chat) && !chat.startsWith("g:")) receiptsSoon(Pace.readWait(crowded()));
+        if (!Node.MAIN.equals(chat)) receiptsSoon(Pace.readWait(crowded()));
         Alerts.clearChat(ctx, chat);
         saveRead();
         changed();
@@ -295,21 +432,21 @@ final class Mesh {
 
     /** Chats with no notifications (a tag still comes through). */
     void setMuted(java.util.List<String> chats) {
-        prefs.edit().putString("muted", new org.json.JSONArray(chats).toString()).apply();
+        prefs.edit().putString(own("muted"), new org.json.JSONArray(chats).toString()).apply();
     }
 
     boolean isMuted(String chat) {
         try {
-            org.json.JSONArray a = new org.json.JSONArray(prefs.getString("muted", "[]"));
+            org.json.JSONArray a = new org.json.JSONArray(prefs.getString(own("muted"), "[]"));
             for (int i = 0; i < a.length(); i++) if (chat.equals(a.optString(i))) return true;
         } catch (Exception ignored) { }
         return false;
     }
 
-    private void saveRead() throws Exception {
+    void saveRead() throws Exception {
         JSONObject r = new JSONObject();
         for (Map.Entry<String, Long> e : node.seenAt.entrySet()) r.put(e.getKey(), e.getValue());
-        prefs.edit().putString("seenAt", r.toString()).putString("once", new org.json.JSONArray(node.onceOpened).toString()).apply();
+        prefs.edit().putString(own("seenAt"), r.toString()).putString(own("once"), new org.json.JSONArray(node.onceOpened).toString()).apply();
     }
 
     void setRunning(boolean on) {
@@ -337,10 +474,11 @@ final class Mesh {
         @Override public void run() {
             receiptsAt = 0;
             Node n = node;
-            if (n == null) return;
+            if (n == null || n.waiting) return;
             try {
                 boolean sent = n.receipts() != null;
                 sent |= n.readReceipts() != null;
+                sent |= Reads.tell(n, System.currentTimeMillis()) > 0;
                 if (sent) changed();
             } catch (Exception e) { android.util.Log.w("Ping", "receipts", e); }
         }
@@ -365,11 +503,17 @@ final class Mesh {
     /** New envelopes from another phone: confirm private messages that reached me, and alert. */
     void arrived(List<Env> fresh, String fromUser) {
         lastNew = System.currentTimeMillis();
-        boolean dmToMe = false;
-        for (Env e : fresh) if ("dm".equals(e.y) && node != null && node.id().equals(e.o)) dmToMe = true;
+        boolean dmToMe = false, hearts = false, events = false;
+        for (Env e : fresh) {
+            if ("dm".equals(e.y) && node != null && node.id().equals(e.o)) dmToMe = true;
+            hearts |= "lk".equals(e.y);
+            events |= "cal".equals(e.y);
+        }
         if (restoring != null) { tryRestore(); changed(); return; } // a stand-in identity: no alerts for other people's news
         if (dmToMe) receiptsSoon(Pace.deliveredWait(crowded()));
         Alerts.arrived(ctx, this, fresh);
+        if (hearts) premium(false);
+        if (events) Morning.check(ctx, node, prefs);
         changed();
     }
 
@@ -458,6 +602,7 @@ final class Mesh {
     JSONObject state() {
         JSONObject s = new JSONObject();
         try {
+            s.put("trial", Trial.ON).put("shared", shared.on()).put("locked", shared.locked()).put("accounts", shared.names());
             s.put("joined", node != null).put("restoring", restoring != null).put("run", wantsRunning()).put("status", status).put("near", nearCount())
                 .put("lastSync", lastSync).put("lastNew", lastNew).put("syncs", syncs).put("canAdvertise", canAdvertise)
                 .put("refused", refused).put("update", updater.state()).put("peers", peersList()).put("lastError", lastError)
@@ -466,6 +611,7 @@ final class Mesh {
             if (node != null) {
                 s.put("me", node.id()).put("netId", netId(node.net.tag)).put("amAdmin", node.amAdmin()).put("count", node.store.count())
                     .put("banned", node.store.isBanned(node.id()));
+                s.put("holders", holders());
                 if (node.amAdmin()) s.put("code", Net.pretty(node.net.code));
             }
         } catch (Exception ignored) { }

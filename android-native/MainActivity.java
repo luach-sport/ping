@@ -17,7 +17,7 @@ public class MainActivity extends BridgeActivity {
         if (i != null && android.content.Intent.ACTION_SEND.equals(i.getAction())) {
             String type = i.getType() == null ? "" : i.getType();
             String text = i.getStringExtra(android.content.Intent.EXTRA_TEXT);
-            sharedText = text == null ? null : text.length() > 2000 ? text.substring(0, 2000) : text;
+            sharedText = text == null ? null : text.length() > Node.MAX_TEXT ? text.substring(0, Node.MAX_TEXT) : text;
             sharedImage = null;
             if (type.startsWith("image/")) {
                 @SuppressWarnings("deprecation")
@@ -50,6 +50,7 @@ public class MainActivity extends BridgeActivity {
     public void onStart() {
         super.onStart();
         visible = true;
+        Mesh.get(this).lockSoon(false);
         Mesh.get(this).wake(); // the search stops resting at once
     }
 
@@ -57,5 +58,6 @@ public class MainActivity extends BridgeActivity {
     public void onStop() {
         super.onStop();
         visible = false;
+        Mesh.get(this).lockSoon(true);
     }
 }

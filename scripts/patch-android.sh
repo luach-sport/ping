@@ -25,6 +25,12 @@ DIR=$(dirname "$MAIN")
 PKG=$(sed -n 's/^package \(.*\);/\1/p' "$MAIN")
 [ "$PKG" = "com.luachsport.ping" ] || { echo "unexpected package $PKG"; exit 1; }
 cp android-native/*.java "$DIR/"
+# A trial version: it installs over the published one, but phones never pass it on (Trial.java)
+if [ "${PING_TRIAL:-}" = "1" ]; then
+  sed -i 's/static final boolean ON = false;/static final boolean ON = true;/' "$DIR/Trial.java"
+  grep -q 'ON = true' "$DIR/Trial.java" || { echo "trial flag not set"; exit 1; }
+  RUN="${PING_TRIAL_CODE:?the versionCode of the published version}"
+fi
 
 # Gradle itself: the smaller download and a longer wait
 WRAP=android/gradle/wrapper/gradle-wrapper.properties

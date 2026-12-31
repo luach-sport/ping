@@ -5,6 +5,10 @@ import android.media.MediaRecorder;
 import android.os.Build;
 import java.io.File;
 import java.io.FileInputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Timer;
+import java.util.TimerTask;
 
 /** Records a voice message: AAC in m4a, low bitrate for speech (about 100KB a minute), at most one minute. */
 final class Voice {
@@ -12,6 +16,9 @@ final class Voice {
     private MediaRecorder rec;
     private File file;
     private long started;
+    private Timer timer;
+    /** How loud it was, ten times a second. */
+    private final List<Integer> levels = new ArrayList<>();
 
     synchronized void start(Context c) throws Exception {
         cancel();
@@ -29,22 +36,37 @@ final class Voice {
         r.start();
         rec = r;
         started = System.currentTimeMillis();
+        levels.clear();
+        timer = new Timer("ping-voice", true);
+        timer.schedule(new TimerTask() { @Override public void run() { listen(); } }, 100, 100);
     }
 
-    /** Stops and returns {Base64, seconds}, or null if too short / nothing. */
+    private synchronized void listen() {
+        if (rec == null || System.currentTimeMillis() - started > MAX_MS) return;
+        try { levels.add(rec.getMaxAmplitude()); } catch (RuntimeException ignored) { }
+    }
+
+    /** Stops and returns {Base64, seconds, wave}, or null if too short / nothing. */
     synchronized Object[] stop() {
         if (rec == null) return null;
         long ms = Math.min(MAX_MS, System.currentTimeMillis() - started);
         try { rec.stop(); } catch (RuntimeException e) { release(); return null; } // stopped right away: no sound
         release();
         if (ms < 700 || file == null || !file.isFile()) return null;
-        try (FileInputStream in = new FileInputStream(file)) {
-            byte[] b = new byte[(int) file.length()];
+        try {
+            byte[] b = read(file);
+            file.delete();
+            return new Object[] { U.b64(b), (int) Math.max(1, Math.round(ms / 1000.0)), Wave.of(levels) };
+        } catch (Exception e) { return null; }
+    }
+
+    static byte[] read(File f) throws Exception {
+        try (FileInputStream in = new FileInputStream(f)) {
+            byte[] b = new byte[(int) f.length()];
             int n = 0;
             while (n < b.length) { int r = in.read(b, n, b.length - n); if (r < 0) break; n += r; }
-            file.delete();
-            return new Object[] { U.b64(b), (int) Math.max(1, Math.round(ms / 1000.0)) };
-        } catch (Exception e) { return null; }
+            return b;
+        }
     }
 
     synchronized void cancel() {
@@ -54,5 +76,9 @@ final class Voice {
 
     synchronized boolean on() { return rec != null; }
 
-    private void release() { try { rec.release(); } catch (Exception ignored) { } rec = null; }
+    private void release() {
+        if (timer != null) { timer.cancel(); timer = null; }
+        try { rec.release(); } catch (Exception ignored) { }
+        rec = null;
+    }
 }
