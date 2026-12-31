@@ -1,0 +1,18 @@
+/* Second part of Lite's own style: icons before words, and statuses and pictures over the whole screen. */
+.menu-item > .i:first-child, .pq > .i:first-child, .fw > .i:first-child, h2 > .i:first-child, .strip > .i:first-child { margin-left: 8px; }
+[style*="flex-direction:column"] > * + * { margin-top: 7px; }
+svg[aria-label^="הודעה עוברת"] { height: 118px; }
+.ts-b { display: block; text-align: center; }
+.ts-b > .i, .ts-b > .ts-c { display: block; margin: 0 auto; }
+.ts-b > .ts-m { display: inline-block; }
+
+/* a status: a height in percents is known only inside a box that is placed by hand */
+.viewer-st .head .t { white-space: nowrap; overflow: hidden; }
+.viewer-st .head .t b { overflow: hidden; text-overflow: ellipsis; }
+.viewer-st .stage > .txt { position: absolute; right: 0; left: 0; top: 50%; transform: translateY(-50%); }
+.viewer-st .stage[style*="flex-start"] > .txt { top: 0; transform: none; }
+.viewer-st .stage[style*="flex-end"] > .txt { top: auto; bottom: 0; transform: none; }
+.viewer-st .stage > img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; margin: auto; }
+.viewer { display: block; }
+.viewer img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; margin: auto; }
+.reply-box img { width: auto; max-width: 60px; }

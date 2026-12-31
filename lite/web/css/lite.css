@@ -1,0 +1,65 @@
+/* Only for Lite: what the engine of Android 4.4 can't lay out by itself (grids), and screens of 240 pixels. */
+@font-face { font-family: 'Rubik'; src: url('../fonts/Rubik-400.ttf') format('truetype'); font-weight: 400; font-style: normal; }
+@font-face { font-family: 'Rubik'; src: url('../fonts/Rubik-700.ttf') format('truetype'); font-weight: 700; font-style: normal; }
+.with-ic { display: flex; align-items: center; }
+.with-ic .i { margin-left: 8px; }
+.lite-list { margin: 8px 0 0; padding: 0 18px 0 0; font-size: 0.92em; color: var(--ink-2); }
+.lite-list li + li { margin-top: 7px; }
+
+/* emoji and stickers: rows that wrap */
+.emoji-grid { display: block; text-align: center; }
+.emoji-grid .em { display: inline-block; width: 40px; vertical-align: top; }
+.emoji-grid.stickers .stk-btn { display: inline-block; width: 72px; vertical-align: top; }
+
+/* a poll's answer: the box on the right, the words, the number, and the bar under them */
+.po { display: block; position: relative; padding: 4px 28px 4px 0; min-height: 30px; }
+.po .box { position: absolute; top: 4px; right: 0; }
+.po .n { float: left; margin-right: 6px; }
+.po .bar { display: block; clear: both; margin-top: 3px; padding: 0; }
+
+/* the month: seven equal days */
+.cal-grid { display: block; overflow: hidden; }
+.cal-grid > * { float: right; width: 14.28%; box-sizing: border-box; }
+.cal-grid > .cd { margin: 0; border: 1px solid transparent; }
+
+.viewer-st .st-reply button { display: flex; align-items: center; justify-content: center; }
+
+/* no color for "today" etc. depends on hover here */
+button { -webkit-appearance: none; margin: 0; }
+
+@media (max-width: 300px) {
+  .page { padding: 8px 8px 18px; }
+  .btn { padding: 8px 8px; }
+  #tabs button { font-size: 0.62em; }
+  .card { padding: 10px; }
+  .input.code { letter-spacing: 1px; }
+  .code-box { font-size: 1.35em; letter-spacing: 1px; }
+  .msg { max-width: 90%; }
+  .bar .ib { width: 32px; }
+  .poll, .voice { min-width: 170px; }
+  .file { min-width: 160px; }
+}
+
+/* here a box inside a column may be squeezed to nothing: nothing that scrolls is squeezed */
+.msgs > *, .page > *, .sheet > *, .st-panel > *, .stw-box > *, .mn-body > *, .emoji-box > *, .wa-list > *, .list > * { -webkit-flex-shrink: 0; flex-shrink: 0; }
+/* a button doesn't center what is in it: words by text-align, single icons by their margins */
+.btn, .chip, .seg button, .netbar { text-align: center; }
+.btn, .seg button { display: block; }
+.btn.small { display: inline-block; }
+.btn > * + * { margin-right: 0; }
+.btn .i, .seg button .i { display: inline-block; vertical-align: -0.28em; margin: 0 0 0 7px; }
+.info-actions .btn .i { display: block; margin: 0 auto 2px; }
+.fab > .i, .go > .i, .ib > .i, .icon > .i, .vplay > .i, .tb > .i, .tb > .top-dot, .tbx > .i, .pb-call > .i, .down > .i, .x > .i, .vjump button > .i,
+.st-reply button > .i, .viewer-st .head button > .i, .ts-b > *, .pe-w > *, .strip .x > .i, .photo > * { margin: auto; }
+#tabs button > * + * { margin-top: 0; }
+#tabs button { display: block; text-align: center; padding: 5px 0 0; white-space: nowrap; }
+#tabs button .i { display: block; margin: 0 auto 1px; }
+.pe-b { display: block; text-align: center; }
+.pe-b .i { display: block; margin: 0 auto; }
+.netbar { text-align: right; }
+::-webkit-scrollbar { width: 0; height: 0; }
+@media (max-height: 380px) {
+  .emoji-grid { max-height: 92px; }
+  .sheet .emoji-grid { max-height: 120px; }
+  .mention-box { max-height: 100px; }
+}

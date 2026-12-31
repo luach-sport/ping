@@ -1,0 +1,77 @@
+name: Ping Lite trial (Android 4.4, nothing is published)
+
+# Builds and signs פינג לייט from lite/, and runs it on a pretend Android 4.4 phone.
+# The APK and the pictures go only into a draft that the repository's owner sees. The regular app isn't touched.
+on:
+  push:
+    branches-ignore: [main, gh-pages]
+    paths: ['lite/**', '.github/workflows/lite.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write # only for the draft below
+
+concurrency:
+  group: lite-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      LITE_VERSION: '1.0 ניסיון'
+      LITE_CODE: '1'
+      PING_TRIAL: '1'
+      LITE_WORK: /tmp/lite-tests
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci --no-audit --no-fund
+        working-directory: lite
+      - name: Mesh tests, on the code of Lite
+        run: bash lite/tests/run.sh
+      - name: Tools of Android 4.4
+        run: |
+          SM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)"
+          set +o pipefail
+          yes | "$SM" "platforms;android-19" "system-images;android-19;default;x86" "emulator" "platform-tools" > /tmp/sdk.log 2>&1 || { tail -20 /tmp/sdk.log; exit 1; }
+          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/system-images"
+      - name: Build and sign
+        env:
+          PING_KEY: ${{ secrets.PING_KEY }}
+        run: |
+          [ -n "$PING_KEY" ] || { echo "::error::PING_KEY is missing"; exit 1; }
+          bash lite/build/apk.sh ping-lite-trial.apk
+      - name: Run it on Android 4.4 (240x320, like the keypad phones)
+        id: android
+        continue-on-error: true
+        timeout-minutes: 28
+        run: |
+          sudo chmod 666 /dev/kvm
+          AM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/avdmanager | sort -V | tail -1)"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$AM" create avd -n old -k "system-images;android-19;default;x86" --force
+          printf 'hw.lcd.width=240\nhw.lcd.height=320\nhw.lcd.density=120\nhw.ramSize=1024\nhw.keyboard=yes\nhw.dPad=yes\nvm.heapSize=96\n' >> "$ANDROID_AVD_HOME/old.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -avd old -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/emu.log 2>&1 &
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          for i in $(seq 1 90); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
+          [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { tail -30 /tmp/emu.log; echo "::error::Android 4.4 did not start"; exit 1; }
+          sleep 8
+          bash lite/tests/on-android.sh ping-lite-trial.apk "$LITE_WORK/out" /tmp/shots
+      - name: Keep it in a draft (not published, seen only by the owner)
+        if: always() && hashFiles('ping-lite-trial.apk') != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p /tmp/shots && (cd /tmp/shots && cp /tmp/emu.log . 2>/dev/null; zip -qr "$GITHUB_WORKSPACE/shots.zip" .)
+          gh release create "lite-trial-${GITHUB_RUN_NUMBER}" ping-lite-trial.apk shots.zip --draft --prerelease --latest=false --target "$GITHUB_SHA" --title "פינג לייט, ניסיון ${GITHUB_RUN_NUMBER}, לא פורסם" --notes "קובץ ניסיון של פינג לייט. לא לפרסם."
+      - name: Did it pass on Android 4.4?
+        if: steps.android.outcome != 'success'
+        run: exit 1
