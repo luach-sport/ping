@@ -2,6 +2,14 @@
 (function () {
   'use strict';
   const P = {
+    clip: '<path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L14.5 7"/>',
+    alignR: '<path d="M4 6h16M10 12h10M7 18h13"/>', alignL: '<path d="M4 6h16M4 12h10M4 18h13"/>', alignC: '<path d="M4 6h16M7 12h10M5.5 18h13"/>',
+    atTop: '<path d="M4 4h16M12 20V9M8 13l4-4 4 4"/>', atEnd: '<path d="M4 20h16M12 4v11M8 11l4 4 4-4"/>', atMid: '<path d="M4 12h16M12 3v5M12 21v-5"/>',
+    crop: '<path d="M6 2v16h16M2 6h16v16"/>', rotate: '<path d="M4 12a8 8 0 1 1 2.5 5.8M4 12V6M4 12h6"/>', undo: '<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>',
+    brush: '<path d="M20 4 9.5 14.5M7 14a3.5 3.5 0 0 0-3.5 3.5c0 2-1.5 2.5-1.5 2.5 1 1 2.5 1.5 4 1.5a4.5 4.5 0 0 0 4.5-4.5"/>', letter: '<path d="M5 5h14M12 5v15M9 20h6"/>',
+    file: '<path d="M6 2h8l5 5v15H6ZM14 2v5h5M9 13h7M9 17h7"/>', music: '<circle cx="7" cy="18" r="3"/><circle cx="18" cy="16" r="3"/><path d="M10 18V5l11-2v13"/>', phone: '<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2Z"/>',
+    book: '<path d="M5 3h13a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2ZM5 19a2 2 0 0 1 2-2h12M9 7h6"/>', calendar: '<path d="M4 5h16v16H4ZM4 10h16M8 3v4M16 3v4"/>', lock: '<path d="M5 11h14v10H5ZM8 11V7a4 4 0 0 1 8 0v4"/>', freeze: '<path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17M9 4l3 3 3-3M9 20l3-3 3 3"/>',
+    userplus: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6"/>', back10: '<path d="M11 5 4 12l7 7M20 5l-7 7 7 7"/>', fwd10: '<path d="m13 5 7 7-7 7M4 5l7 7-7 7"/>',
     feed: '<path d="M4 5h16M4 12h16M4 19h10"/>',
     chat: '<path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.2-4.4A8 8 0 1 1 21 12Z"/>',
     people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',

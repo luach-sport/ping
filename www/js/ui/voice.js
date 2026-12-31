@@ -1,9 +1,9 @@
 /* Voice messages: a tap on the mic records (up to a minute), then send or cancel. Works on keypad phones too (no holding).
-   Playing: a play button, a bar and the length. */
+   Playing: ui/player.js. */
 (function () {
   'use strict';
   const T = window.T;
-  let timer = null, started = 0, playing = null;
+  let timer = null, started = 0;
 
   const bar = (on) => {
     const b = T.$('.chat-wrap .bar');
@@ -30,7 +30,7 @@
     return T.N.call('voiceStop', { chat, send }).then((r) => {
       if (send && !(r && r.sent)) T.toast('ההקלטה קצרה מדי');
       if (r && r.sent) { T.D.loadView(); T.R.refresh(); }
-    }, () => T.toast('לא הצלחתי לשלוח את ההקלטה'));
+    }, (e) => T.toast('לא נשלח: ' + T.why(e)));
   };
 
   T.A.voiceStart = () => {
@@ -41,26 +41,37 @@
   T.A.voiceSend = () => stop(true);
   T.A.voiceCancel = () => { stop(false); T.toast('ההקלטה נמחקה'); };
 
-  const time = (s) => Math.floor(s / 60) + ':' + ('0' + Math.round(s % 60)).slice(-2);
-  T.voiceHtml = (m) => '<span class="voice" data-k="' + T.esc(m.k) + '"><button class="vplay" data-act="voicePlay" data-k="' + T.esc(m.k) + '" aria-label="ניגון">' + T.ic('play') + '</button>' +
-    '<span class="vbar"><i></i></span><span class="vlen">' + time(m.vo) + '</span></span>';
+  /** A voice message or a sound file: play, a wave that can be tapped, jumping 5 seconds, and whether it was listened to. */
+  T.voiceHtml = (m) => {
+    const k = T.esc(m.k), heard = m.mine && m.hrd && m.hrd.length;
+    return '<span class="voice" data-k="' + k + '" data-s="' + m.vo + '">' + (m.nm ? '<span class="vname" dir="auto">' + T.ic('music') + T.esc(m.nm) + '</span>' : '') +
+      '<span class="vrow"><button class="vplay" data-act="voicePlay" data-k="' + k + '" aria-label="ניגון">' + T.ic('play') + '</button>' +
+      '<span class="vwave" data-act="voiceSeek" data-k="' + k + '">' + T.waveHtml(m.wv) + '</span>' + (m.nm ? '' : '<span class="vmic' + (heard ? ' heard' : '') + '" title="' + (heard ? 'האזינו' : '') + '">' + T.ic('mic') + '</span>') + '</span>' +
+      '<span class="vrow2"><span class="vlen">' + T.playTime(m.vo) + '</span>' + (heard ? '<span class="vheard">האזינו' + (m.hrd.length > 1 ? ' ' + m.hrd.length : '') + '</span>' : '') +
+      '<span class="vjump"><button data-act="voiceBy" data-n="-5" aria-label="5 שניות אחורה">' + T.ic('fwd10') + '</button><button data-act="voiceBy" data-n="5" aria-label="5 שניות קדימה">' + T.ic('back10') + '</button></span></span></span>';
+  };
 
+  const play = (k, part) => T.D.image(k).then((url) => {
+    if (!url) { T.toast('ההקלטה עוד לא הגיעה'); return null; }
+    const m = T.chatItem(k) || {};
+    return T.player.play(k, url.split('base64,')[1], { s: m.vo, first: () => { if (part) T.player.to(part); if (!m.mine) T.N.call('heard', { k }).catch(() => null); } })
+      .catch(() => T.toast('לא הצלחתי לנגן'));
+  });
   T.A.voicePlay = (el) => {
     if (T.justSwiped && T.justSwiped()) return;
-    const k = el.getAttribute('data-k'), box = el.closest('.voice');
-    if (playing && playing.k === k) { // pause / go on
-      if (playing.a.paused) { playing.a.play(); el.innerHTML = T.ic('pause'); } else { playing.a.pause(); el.innerHTML = T.ic('play'); }
-      return;
-    }
-    if (playing) { playing.a.pause(); const b = T.$('.voice[data-k="' + playing.k + '"] .vplay'); if (b) b.innerHTML = T.ic('play'); }
-    T.D.image(k).then((url) => {
-      if (!url) { T.toast('ההקלטה עוד לא הגיעה'); return; }
-      const a = new Audio('data:audio/mp4;base64,' + url.split('base64,')[1]);
-      playing = { k, a };
-      a.ontimeupdate = () => { const i = T.$('.voice[data-k="' + k + '"] .vbar i'); if (i && a.duration) i.style.width = (a.currentTime / a.duration * 100) + '%'; };
-      a.onended = () => { const b = T.$('.voice[data-k="' + k + '"] .vplay'); if (b) b.innerHTML = T.ic('play'); playing = null; };
-      a.play().then(() => { el.innerHTML = T.ic('pause'); }, () => T.toast('לא הצלחתי לנגן'));
-    });
-    if (box) box.classList.add('loaded');
+    if (el.closest('.viewer-st')) { T.A.stPause(); return; } // a sound status: the whole status stops and goes on
+    const k = el.getAttribute('data-k');
+    if (T.player.is(k)) { if (T.player.playing()) T.player.pause(); else T.player.resume(); return; }
+    play(k);
   };
+  T.A.voiceSeek = (el, e) => {
+    if (T.justSwiped && T.justSwiped()) return;
+    const k = el.getAttribute('data-k'), part = T.wavePart(el, e);
+    if (T.player.is(k)) T.player.to(part); else play(k, part);
+  };
+  T.A.voiceBy = (el) => T.player.by(+el.getAttribute('data-n'));
+
+  /** Out to the phone's Downloads/Ping. */
+  T.saveFile = (k, name) => T.N.call('saveFile', { k, name }).then((r) => T.toast(r && r.ok ? 'נשמר בהורדות (תיקיית Ping)' : 'לא הצלחתי לשמור'), () => T.toast('לא הצלחתי לשמור'));
+  T.voiceSave = (m) => T.saveFile(m.k, (m.nm || 'הקלטה ' + T.dayName(m.t).replace(/\//g, '-') + ' ' + T.clock(m.t).replace(':', '-')) + '.m4a');
 })();

@@ -22,9 +22,9 @@
     return '<span class="sring' + (mine ? ' mine' : '') + '"><svg viewBox="0 0 50 50" aria-hidden="true">' + svg + '</svg>' + inner + '</span>';
   };
 
-  /** The people with a status, in the order the status screen shows them: not seen yet first, newest first. */
+  /** The people with a status, in the order the status screen shows them: with new ones first, and by who posted last. */
   T.D.statusOrder = () => {
-    const newest = (s) => s.items[s.items.length - 1].t;
+    const newest = (s) => s.items.reduce((m, i) => Math.max(m, i.t), 0);
     const all = T.D.otherStatuses().slice().sort((a, b) => newest(b) - newest(a));
     const fresh = all.filter((s) => s.items.some((i) => !T.D.statusSeen(i.k)));
     return fresh.concat(all.filter((s) => fresh.indexOf(s) < 0));

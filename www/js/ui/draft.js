@@ -7,7 +7,7 @@
   const save = () => {
     if (!pending) return;
     const d = all();
-    if (pending.x.trim()) d[pending.id] = pending.x.slice(0, 2000); else delete d[pending.id];
+    if (pending.x.trim()) d[pending.id] = pending.x; else delete d[pending.id];
     T.prefs.set('drafts', d);
     pending = null;
   };

@@ -20,11 +20,11 @@
     const done = () => { T.toast('הועבר אל ' + T.D.chatTitle(to)); T.D.loadView(); };
     const fail = () => T.toast('לא הצלחתי להעביר');
     if (m.sk) { T.N.call('sticker', { chat: to, id: m.sk }).then(done, fail); return; }
-    if (m.vo || m.img) {
+    if (m.vo || m.img || m.fn) {
       T.D.image(m.k).then((url) => {
         if (!url) { fail(); return; }
         const b64 = url.split('base64,')[1];
-        const call = m.vo ? T.N.call('voiceFwd', { chat: to, i: b64, s: m.vo }) : m.gif ? T.N.call('gif', { chat: to, i: b64, x: m.x || '' }) : T.N.call('forward', { chat: to, x: m.x || '', i: b64 });
+        const call = m.vo ? T.N.call('voiceFwd', { chat: to, i: b64, s: m.vo, wv: m.wv || '', nm: m.nm || '' }) : m.fn ? T.N.call('file', { chat: to, i: b64, nm: m.fn, x: '' }) : m.gif ? T.N.call('gif', { chat: to, i: b64, x: m.x || '' }) : T.N.call('forward', { chat: to, x: m.x || '', i: b64 });
         call.then(done, fail);
       });
       return;

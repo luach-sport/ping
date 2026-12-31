@@ -12,23 +12,24 @@
       return g ? g.m.map((m) => (m === T.D.view.me ? 'אני' : T.D.person(m).n || '…')).join(', ') : '';
     }
     const p = T.D.person(id);
+    if (p.frz) return 'החשבון הזה הוחלף';
     return p.t ? 'פעילות אחרונה ' + T.ago(p.t) : (p.c || '');
   };
 
   const onlyAdmins = (id) => { const g = id.indexOf('g:') === 0 ? T.D.group(id) : null; return !!g && g.w === 'ad' && (g.ad || []).indexOf(T.D.view.me) < 0; };
   const canWrite = (id) => {
     const v = T.D.view;
-    if (!v || v.banned) return false;
+    if (!v || v.banned || T.D.me().frz) return false;
     if (id.indexOf('g:') === 0) return !!T.D.group(id) && !onlyAdmins(id);
-    return true;
+    return id === 'main' || !T.D.person(id).frz;
   };
   T.canWriteIn = canWrite;
   /** Reacting and voting: also in a group where only the admins write. */
-  T.canReact = (id) => { const v = T.D.view; return !!v && !v.banned && (id.indexOf('g:') !== 0 || !!T.D.group(id)); };
+  T.canReact = (id) => { const v = T.D.view; return !!v && !v.banned && !T.D.me().frz && (id === 'main' || (id.indexOf('g:') === 0 ? !!T.D.group(id) : !T.D.person(id).frz)); };
 
   const quoteHtml = (q) => q.st
-    ? '<span class="quote st"><b>' + T.esc(q.a === T.D.view.me ? 'הסטטוס שלך' : 'הסטטוס של ' + T.D.name(q.a)) + '</b><span dir="auto">' + T.esc((q.img ? '📷 ' : '') + (q.x || (q.img ? 'תמונה' : ''))) + '</span>' +
-      (q.img ? '' : '<i style="background:' + T.ST_COLORS[(q.bg || 0) % T.ST_COLORS.length] + '"></i>') + '</span>'
+    ? '<span class="quote st" data-act="toStatus" data-q="' + T.esc(q.k || '') + '" data-a="' + T.esc(q.a) + '"><b>' + T.esc(q.a === T.D.view.me ? 'הסטטוס שלך' : 'הסטטוס של ' + T.D.name(q.a)) + '</b><span dir="auto">' + T.esc((q.img ? '📷 ' : '') + (q.x || (q.img ? 'תמונה' : ''))) + '</span>' +
+      (q.img ? '' : '<i style="background:' + T.stBg(q.bg) + '"></i>') + '</span>'
     : '<span class="quote" data-act="toQuote" data-q="' + T.esc(q.k || '') + '"><b>' + T.esc(T.D.name(q.a)) + '</b><span dir="auto">' + T.esc((q.img ? '📷 ' : '') + (q.x || (q.img ? 'תמונה' : ''))) + '</span></span>';
 
   /** A tap on the quote goes to the message it quotes (a tap on my text opens the usual menu). */
@@ -37,6 +38,9 @@
     const k = el.getAttribute('data-q');
     if (!k || !T.chatScroll.goTo(k)) T.toast('ההודעה המקורית כבר לא שמורה בטלפון');
   };
+
+  /** The quoted status opens; from there, back to the chat. */
+  T.A.toStatus = (el) => { if (!T.justSwiped()) T.openStatus(el.getAttribute('data-a'), el.getAttribute('data-q')); };
 
   /** A long message shows its start, with "קרא עוד" (opened ones stay open). */
   const LONG = 600, open = {};
@@ -97,11 +101,11 @@
       if (d !== day) { html += '<div class="day-chip">' + T.esc(d) + '</div>'; day = d; prev = null; }
       if (m.k === lineAt) { html += '<div class="new-line"><span>' + (fresh === 1 ? 'הודעה חדשה' : fresh + ' הודעות חדשות') + '</span></div>'; prev = null; }
       const first = !prev || prev.a !== m.a;
-      const who = isGroup && !m.mine && first ? '<span class="who" style="color:' + T.color(m.a) + '"><bdi>' + T.esc(T.D.name(m.a)) + '</bdi></span>' : '';
-      const meta = '<span class="meta">' + (m.ed && !m.del ? 'נערכה · ' : '') + T.clock(m.t) + (m.mine && !isGroup && !m.del ? ' ' + T.ticks(m) : '') + '</span>';
+      const who = isGroup && !m.mine && first ? '<span class="who" style="color:' + T.color(m.a) + '"><bdi>' + T.esc(T.D.name(m.a)) + '</bdi>' + T.tick(m.a) + '</span>' : '';
+      const meta = '<span class="meta">' + (m.ed && !m.del ? 'נערכה · ' : '') + T.clock(m.t) + (m.mine && !isGroup && !m.del ? ' ' + T.ticks(m) : '') + (m.mine && m.rds && m.rds.length && !m.del ? ' <span class="rds" title="קראו">' + T.ic('eye') + m.rds.length + '</span>' : '') + '</span>';
       const body = m.del ? '<span class="deleted">🚫 ' + (m.mine ? 'מחקת את ההודעה' : 'ההודעה נמחקה') + '</span>'
         : m.once ? T.onceHtml(m) : m.sk ? (m.fw ? '<span class="fw">' + T.ic('forward') + 'הועברה</span>' : '') + T.stickerHtml(m.sk)
-        : (m.fw ? '<span class="fw">' + T.ic('forward') + 'הועברה</span>' : '') + (m.q ? quoteHtml(m.q) : '') + (m.vo ? T.voiceHtml(m) : '') + (m.img ? T.imgSlot(m.k) : '') + (m.po ? T.pollHtml(m) : m.x ? (isLong(m) ? '<span class="txt long" dir="auto">' + textHtml(Object.assign({}, m, { x: cut(m.x) })) + '…</span><button class="read-more" data-act="readMore" data-k="' + T.esc(m.k) + '">קרא עוד</button>'
+        : (m.fw ? '<span class="fw">' + T.ic('forward') + 'הועברה</span>' : '') + (m.q ? quoteHtml(m.q) : '') + (m.vo ? T.voiceHtml(m) : '') + (m.fn ? T.fileHtml(m) : '') + (m.img ? T.imgSlot(m.k) : '') + (m.po ? T.pollHtml(m) : m.x && !(m.fn && m.x === '📄 ' + m.fn) ? (isLong(m) ? '<span class="txt long" dir="auto">' + textHtml(Object.assign({}, m, { x: cut(m.x) })) + '…</span><button class="read-more" data-act="readMore" data-k="' + T.esc(m.k) + '">קרא עוד</button>'
           : '<span class="txt" dir="auto">' + textHtml(m) + '</span>') : '');
       html += '<div class="msg ' + (m.mine ? 'out' : 'in') + (first ? ' first' : '') + (m.sk && !m.del ? ' stk' : '') + (m.pin ? ' pinned' : '') + (m.rx && m.rx.length && !m.del ? ' has-rx' : '') + '" tabindex="0" data-act="msgMenu" data-k="' + T.esc(m.k) + '">' + who + body + meta + (m.del ? '' : reactHtml(m)) + '</div>';
       prev = m;
@@ -123,7 +127,7 @@
     if (T.R.cur().p.id !== id) return;
     const gone = T.chatList.cleared(id); // deleted from this phone: only what came after
     items = ((r && r.items) || []).filter((m) => !gone || (m.r || m.t) > gone);
-    const s = JSON.stringify(items.map((m) => [m.k, m.got, m.read, m.del, m.x, m.rx, m.votes, m.pin, m.opened]));
+    const s = JSON.stringify(items.map((m) => [m.k, m.got, m.read, m.del, m.x, m.rx, m.votes, m.pin, m.opened, m.ed, m.rds && m.rds.length, m.hrd && m.hrd.length]));
     const box = T.$('#msgs');
     if (!box) return;
     if (s !== sig || toBottom) {
@@ -131,6 +135,7 @@
       if (opened) findLine();
       T.chatScroll.draw(bubbles(id), toBottom);
       T.loadImages(box);
+      T.playerDraw();
       T.pinBar(id, items);
       const at = T.R.cur().p.at;
       if (opened && at && !T.chatScroll.goTo(at)) T.toast('ההודעה כבר לא שמורה בטלפון');
@@ -157,15 +162,15 @@
   T.V.chat = {
     notabs: true,
     fill: true,
-    header: (p) => '<button class="chat-top" data-act="chatInfo">' + T.chatPic(p.id, 's') + '<span class="t"><b><bdi>' + T.esc(T.D.chatTitle(p.id)) + '</bdi></b><span>' + T.esc(T.chatSub(p.id)) + '</span></span></button>',
+    header: (p) => '<button class="chat-top" data-act="chatInfo">' + T.chatPic(p.id, 's') + '<span class="t"><b><bdi>' + T.esc(T.D.chatTitle(p.id)) + '</bdi>' + T.tick(p.id) + '</b><span>' + T.esc(T.chatSub(p.id)) + '</span></span></button>',
     render: (p) => {
       sig = ''; pic = null; quote = null;
       return '<div class="chat-wrap"><div id="pin-bar"></div><div class="msgs-wrap"><div class="msgs" id="msgs"></div>' + T.chatScroll.html + '</div><div id="mention"></div><div id="reply"></div>' +
         (canWrite(p.id) ? '<div id="emoji-panel" hidden></div><div class="bar"><div class="field-pill"><button class="ib" data-act="chatEmoji" aria-label="אימוג\'י">' + T.ic('smile') + '</button>' +
-          '<textarea id="chat-text" rows="1" maxlength="2000" placeholder="הודעה"></textarea>' +
-          '<button class="ib" data-act="chatPic" aria-label="צירוף">' + T.ic('camera') + '</button><button class="ib" data-act="voiceStart" aria-label="הודעה קולית">' + T.ic('mic') + '</button></div>' +
+          '<textarea id="chat-text" rows="1" dir="auto" placeholder="הודעה"></textarea>' +
+          '<button class="ib" data-act="chatPic" aria-label="צירוף">' + T.ic('clip') + '</button><button class="ib" data-act="voiceStart" aria-label="הודעה קולית">' + T.ic('mic') + '</button></div>' +
           '<button class="go" data-act="chatSend" aria-label="שליחה">' + T.ic('send') + '</button></div>'
-          : '<div class="bar-note">' + (T.D.view && T.D.view.banned ? 'החשבון חסום, אי אפשר לשלוח' : onlyAdmins(p.id) ? 'רק מנהלי הקבוצה שולחים הודעות' : 'אתה כבר לא בקבוצה הזאת') + '</div>') + '</div>';
+          : '<div class="bar-note">' + (T.D.view && T.D.view.banned ? 'החשבון חסום, אי אפשר לשלוח' : T.D.me().frz ? T.frozenMine() : p.id !== 'main' && p.id.indexOf('g:') !== 0 && T.D.person(p.id).frz ? T.frozenNote(p.id) : onlyAdmins(p.id) ? 'רק מנהלי הקבוצה שולחים הודעות' : 'אתה כבר לא בקבוצה הזאת') + '</div>') + '</div>';
     },
     mount: (root, p) => {
       editing = null; tagged = [];
@@ -193,7 +198,7 @@
   /** Who can be tagged here: everyone in the yeshiva's chat, the members in a group, nobody in a private chat. */
   const taggable = (id) => {
     const me = T.D.view ? T.D.view.me : '';
-    if (id === 'main') return T.D.people().filter((x) => !x.me && !x.ban && x.n);
+    if (id === 'main') return T.D.people().filter((x) => !x.me && !x.ban && !x.frz && x.n);
     if (id.indexOf('g:') === 0) { const g = T.D.group(id); return g ? g.m.filter((u) => u !== me).map((u) => T.D.person(u)).filter((x) => x.n) : []; }
     return [];
   };
@@ -308,27 +313,36 @@
   T.react = (k, e) => T.N.call('react', { k, e }).then(() => { sig = ''; const id = T.R.cur().p.id; if (id) load(id, false); }, () => T.toast('לא הצלחתי'));
 
   T.A.chatPic = () => {
-    const id = T.R.cur().p.id, got = (p) => { if (p) { pic = p; replyBox(); } };
-    if (id !== 'main' && id.indexOf('g:') !== 0) { // private: a picture that opens once too
-      T.menu('צירוף', [
-        { label: 'צילום במצלמה', ic: 'camera', act: () => T.pickImage(false, true).then(got) },
-        { label: 'בחירה מהגלריה', ic: 'image', act: () => T.pickImage(false, false).then(got) },
-        { label: 'תמונה חד-פעמית', ic: 'fire', act: () => T.onceNew(id) },
-        { label: 'סקר', ic: 'poll', act: () => T.pollNew(id) }
-      ]);
-      return;
-    }
-    T.menu('צירוף', [ // in a group: a poll too
-      { label: 'צילום במצלמה', ic: 'camera', act: () => T.pickImage(false, true).then(got) },
-      { label: 'בחירה מהגלריה', ic: 'image', act: () => T.pickImage(false, false).then(got) },
+    const id = T.R.cur().p.id, reload = () => { fresh = 0; lineAt = ''; if (T.R.cur().p.id === id) load(id, true); T.D.loadView(); };
+    T.menu('צירוף', [
+      { label: 'צילום במצלמה', ic: 'camera', act: () => T.pickRaw(true).then((p) => picture(id, p)) },
+      { label: 'תמונה מהגלריה', ic: 'image', act: () => T.pickRaw(false).then((p) => picture(id, p)) },
+      { label: 'קובץ שמע, עד דקה', ic: 'music', act: () => T.sendSound(id).then(reload) },
+      { label: 'מסמך, עד 100KB', ic: 'file', act: () => T.sendFile(id).then(reload) },
       { label: 'סקר', ic: 'poll', act: () => T.pollNew(id) }
     ]);
   };
-  /** Something shared from another app: the picture attached and the text typed, ready to send. */
+  /** A picture: worked on, with words and "opens once", and sent from there. */
+  const picture = (id, p, x) => {
+    if (!p) return;
+    if (p.gif) { pic = p; replyBox(); return; } // a moving picture goes as it is
+    const g = id === 'main' || id.indexOf('g:') === 0, q = quote;
+    T.editPicture(p.url, { x: x || '', group: g, to: 'אל ' + T.D.chatTitle(id) }).then((r) => {
+      if (!r) return;
+      (r.once ? T.N.call('once', { chat: id, i: r.b64 }) : T.N.call('send', { chat: id, x: r.x, i: r.b64, q: q ? q.k : '', mn: [] })).then(() => {
+        if (quote === q) { quote = null; replyBox(); }
+        fresh = 0; lineAt = '';
+        if (T.R.cur().p.id === id) load(id, true);
+        T.D.loadView();
+      }, (e) => T.toast('לא נשלח: ' + T.why(e)));
+    });
+  };
+
+  /** Something shared from another app: the picture opens in the editor, or the text typed, ready to send. */
   T.chatPrefill = (p, x) => {
     const ta = T.$('#chat-text');
     if (!ta) return;
-    if (p) { pic = p; replyBox(); }
+    if (p) { picture(T.R.cur().p.id, p, x); return; }
     if (x) T.insertAt(ta, x);
     ta.focus();
   };
@@ -353,6 +367,7 @@
     const ta = T.$('#chat-text'), id = T.R.cur().p.id;
     const x = ta.value.trim();
     if (!x && !pic) return;
+    if (!T.fits(x)) return;
     el.disabled = true;
     const mn = tagged.filter((t) => x.indexOf('@' + t.n) >= 0).map((t) => t.id).filter((v, i, a) => a.indexOf(v) === i);
     const call = editing ? T.N.call('edit', { k: editing.k, x }) : pic && pic.gif ? T.N.call('gif', { chat: id, i: pic.b64, x })
@@ -366,6 +381,6 @@
       fresh = 0; lineAt = '';
       load(id, true);
       T.D.loadView();
-    }, (e) => { el.disabled = false; T.toast('לא נשלח: ' + (e && e.message ? e.message : e)); });
+    }, (e) => { el.disabled = false; T.toast('לא נשלח: ' + T.why(e)); });
   };
 })();

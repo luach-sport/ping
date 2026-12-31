@@ -1,43 +1,52 @@
 /* Watching statuses full screen: bars on top, 5 seconds each, tap left for the next and right for the previous.
-   Newest first, also from one person to the next. A long text gets smaller, and if it still doesn't fit: "עוד". */
+   Each person from the oldest to the newest, starting at the first one not seen; then straight to the next person who has
+   new ones, and it closes when nothing new is left. Older ones: by going back.
+   A long text gets smaller, and if it still doesn't fit: "עוד". */
 (function () {
   'use strict';
   const T = window.T;
-  let order = [], ai = 0, ii = 0, timer = null, watched = [];
+  let order = [], ai = 0, ii = 0, timer = null, watched = [], trail = [], shown = null;
   const SHOW = 5000;
   let startedAt = 0, left = SHOW, paused = false, held = 0;
-  T.ST_COLORS = ['#1F4E8C', '#2E7D5B', '#8C3B1F', '#6B3F8C', '#B5651D', '#1F7A8C', '#8C1F4E', '#3B3B3B'];
 
-  const itemsOf = (a) => {
-    if (a === T.D.view.me) return T.D.myStatuses().slice().reverse();
-    const s = T.D.otherStatuses().filter((x) => x.a === a)[0];
-    return s ? s.items.slice().reverse() : [];
+  /** Oldest first. What is on the screen stays the same list, also if something arrives meanwhile. */
+  const fetch = (a) => {
+    const l = a === T.D.view.me ? T.D.myStatuses() : (T.D.otherStatuses().filter((x) => x.a === a)[0] || { items: [] }).items;
+    return l.slice().sort((x, y) => x.t - y.t);
   };
+  const itemsOf = (a) => {
+    if (!shown || shown.a !== a) shown = { a, l: fetch(a) };
+    return shown.l;
+  };
+  const firstNew = (l) => { for (let i = 0; i < l.length; i++) if (!T.D.statusSeen(l[i].k)) return i; return -1; };
   /** Text size by length, so a long status fits a small screen. */
   const size = (x) => { const n = (x || '').length + ((x || '').split('\n').length - 1) * 30; return n > 500 ? ' xs' : n > 260 ? ' s' : n > 110 ? ' m' : ''; };
 
   const show = () => {
     clearTimeout(timer);
+    T.player.stop();
     const a = order[ai], items = itemsOf(a), it = items[ii];
     if (!it) { T.closeSheet(); return; }
     T.D.markStatusSeen(it.k);
     const mine = a === T.D.view.me;
     if (!mine && watched.indexOf(it.k) < 0) watched.push(it.k);
     const views = mine ? (it.views || []) : null;
-    const stage = it.img ? '<img id="st-img" alt="">' : '<div class="txt' + size(it.x) + '" dir="auto">' + T.esc(it.x) + '</div>';
-    T.$('#layer').innerHTML = '<div class="viewer-st" style="background:' + (it.img ? '#000' : T.ST_COLORS[it.bg % T.ST_COLORS.length]) + '">' +
+    const z = T.sty.size(it.sty), px = (it.x || '').length > 260 && z > 1 ? 1 : z; // a long text isn't made bigger
+    const text = it.x ? '<div class="txt' + size(it.x) + '" dir="auto" style="' + T.sty.css(it.sty) + '"><span style="font-size:' + px + 'em">' + T.sty.html(it.x, it.sty) + '</span></div>' : '';
+    const stage = it.img ? '<img id="st-img" alt="">' : it.vo ? '<div class="st-sound">' + T.voiceHtml({ k: it.k, vo: it.vo, wv: it.wv, nm: it.nm || 'הקלטה' }) + text + '</div>' : text;
+    T.$('#layer').innerHTML = '<div class="viewer-st" style="background:' + (it.img ? '#000' : T.stBg(it.bg)) + '">' +
       '<div class="bars">' + items.map((x, i) => '<span class="' + (i < ii ? 'done' : i === ii ? 'now' : '') + '"><i></i></span>').join('') + '</div>' +
       '<div class="head"><button data-act="stClose" aria-label="סגירה">' + T.ic('back') + '</button>' + T.picView(T.D.person(a), 's') +
-      '<span class="t"><b><bdi>' + T.esc(mine ? 'הסטטוס שלי' : T.D.name(a)) + '</bdi></b><span>' + T.esc(T.ago(it.t)) + '</span></span>' +
+      '<span class="t"><b><bdi>' + T.esc(mine ? 'הסטטוס שלי' : T.D.name(a)) + '</bdi>' + T.tick(a) + '</b><span>' + T.esc(T.ago(it.t)) + '</span></span>' +
       '<button data-act="stPause" id="st-pause" aria-label="עצירה">' + T.ic('pause') + '</button>' +
       '<button data-act="stMore" aria-label="עוד פעולות">' + T.ic('more') + '</button>' +
       (mine ? '<button data-act="stDel" aria-label="מחיקה">' + T.ic('trash') + '</button>' : '') + '</div>' +
-      '<div class="stage">' + stage + '<button class="tap prev" data-act="stPrev" aria-label="הקודם"></button><button class="tap next" data-act="stNext" aria-label="הבא"></button></div>' +
+      '<div class="stage" style="align-items:' + (it.img || it.vo ? 'center' : T.sty.place(it.sty)) + '">' + stage + '<button class="tap prev" data-act="stPrev" aria-label="הקודם"></button><button class="tap next" data-act="stNext" aria-label="הבא"></button></div>' +
       (it.img && it.x ? '<div class="cap" dir="auto">' + T.esc(it.x) + '</div>' : '') +
       (views ? '<button class="views" data-act="stViews">' + T.ic('eye') + (views.length ? T.plural(views.length, 'צפייה אחת', 'צפיות') : 'עוד אין צפיות') +
         (it.lk ? ' · ❤️ ' + it.lk : '') + '</button>' : '') +
       (!mine && !(T.D.view && T.D.view.banned) ? '<div id="st-em" hidden></div><div class="st-reply"><button class="em-btn" data-act="stEmoji" aria-label="אימוג\'י">' + T.ic('smile') + '</button>' +
-        '<input id="st-ans" maxlength="500" placeholder="תשובה…" autocomplete="off">' +
+        '<input id="st-ans" placeholder="תשובה…" autocomplete="off">' +
         '<button class="like' + (it.liked ? ' on' : '') + '" data-act="stLike" aria-label="' + (it.liked ? 'ביטול הלב' : 'לב') + '">' + T.ic('heart') + (it.lk ? '<small>' + it.lk + '</small>' : '') + '</button>' +
         '<button data-act="stSend" aria-label="שליחת תשובה">' + T.ic('send') + '</button></div>' : '') + '</div>';
     T.loadPhotos(T.$('#layer'));
@@ -48,7 +57,14 @@
       el.classList.add('cut');
       el.insertAdjacentHTML('afterend', '<button class="st-more" data-act="stAll">עוד ▾</button>');
     });
-    paused = false; left = SHOW; run();
+    paused = false; left = SHOW;
+    const line = T.$('#layer .bars .now i');
+    if (it.vo) { // a sound: as long as it is
+      if (line) line.style.animationDuration = it.vo + 's';
+      left = it.vo * 1000 + 400;
+      T.D.image(it.k).then((u) => { if (u && shown && itemsOf(order[ai])[ii] === it) return T.player.play(it.k, u.split('base64,')[1], { s: it.vo }); return null; }).catch(() => null);
+    }
+    run();
     hooks();
     if (document.documentElement.classList.contains('kbd')) { const b = T.$('#layer .tap.next'); if (b) b.focus(); }
   };
@@ -57,7 +73,7 @@
   const run = () => { clearTimeout(timer); startedAt = Date.now(); timer = setTimeout(next, left); };
   const pause = () => {
     if (paused) return;
-    paused = true; clearTimeout(timer); left = Math.max(300, left - (Date.now() - startedAt));
+    paused = true; clearTimeout(timer); T.player.pause(); left = Math.max(300, left - (Date.now() - startedAt));
     const v = T.$('#layer .viewer-st'); if (v) v.classList.add('paused');
     const b = T.$('#st-pause'); if (b) { b.innerHTML = T.ic('play'); b.setAttribute('aria-label', 'המשך'); }
   };
@@ -66,6 +82,7 @@
     paused = false;
     const v = T.$('#layer .viewer-st'); if (v) v.classList.remove('paused');
     const b = T.$('#st-pause'); if (b) { b.innerHTML = T.ic('pause'); b.setAttribute('aria-label', 'עצירה'); }
+    T.player.resume();
     run();
   };
   const hooks = () => {
@@ -88,33 +105,45 @@
   /** A tap right after holding only lets go: it doesn't move to the next one. */
   const wasHold = () => { const h = held && Date.now() - held < 400; held = 0; return h; };
 
+  const go = (to, at) => { ai = to; ii = at; shown = null; show(); };
   const next = () => {
-    const items = itemsOf(order[ai]);
-    if (ii + 1 < items.length) ii++;
-    else if (ai + 1 < order.length) { ai++; ii = 0; }
-    else { T.closeSheet(); return; }
-    show();
+    if (ii + 1 < itemsOf(order[ai]).length) { ii++; show(); return; }
+    // the next person who has something I didn't see (also ones that are above in the list)
+    for (let s = 1; s < order.length; s++) {
+      const j = (ai + s) % order.length, at = firstNew(fetch(order[j]));
+      if (at >= 0) { trail.push(ai); go(j, at); return; }
+    }
+    T.closeSheet();
   };
   const prev = () => {
-    if (ii > 0) ii--;
-    else if (ai > 0) { ai--; ii = Math.max(0, itemsOf(order[ai]).length - 1); }
-    show();
+    if (ii > 0) { ii--; show(); return; }
+    const back = trail.length ? trail.pop() : ai > 0 ? ai - 1 : -1;
+    if (back >= 0) go(back, Math.max(0, fetch(order[back]).length - 1)); else show();
   };
 
-  /** list: the people whose statuses to go through; start: whom to begin with (from their first new one). */
-  T.showStatuses = (list, start) => {
+  /** list: the people whose statuses to go through; start: whom to begin with (from the first new one). k: one status of theirs. */
+  T.showStatuses = (list, start, k) => {
     order = list;
     ai = Math.max(0, list.indexOf(start));
+    shown = null; trail = [];
     const items = itemsOf(order[ai]);
-    ii = Math.max(0, items.findIndex ? items.findIndex((i) => !T.D.statusSeen(i.k)) : 0);
+    ii = Math.max(0, k ? items.map((x) => x.k).indexOf(k) : start === T.D.view.me ? 0 : firstNew(items));
     watched = [];
     T.sheet('', () => {
       clearTimeout(timer);
+      T.player.stop();
       if (watched.length) T.N.call('statusSeen', { keys: watched }); // the authors see that I watched (only them)
       watched = [];
       T.R.refresh();
     });
     show();
+  };
+
+  /** One status from an answer to it in a chat; if its day is over, from the "סטטוס" group. */
+  T.openStatus = (a, k) => {
+    if (fetch(a).some((x) => x.k === k)) { T.showStatuses([a], a, k); return; }
+    const old = T.D.oldStatuses().filter((x) => x.k === k)[0];
+    if (old) T.openOld(old); else T.toast('הסטטוס כבר לא קיים: הוא נמחק, או שעבר לו הזמן');
   };
 
   /** A panel over the status (the status waits under it, and closing goes back to it). */
@@ -169,22 +198,32 @@
     box.innerHTML = T.emojiGrid('stEm');
     box.hidden = false;
   };
+  /** One tap sends it. If something is already written, it goes into the text. */
   T.A.stEm = (el) => {
-    const ans = T.$('#st-ans');
+    const ans = T.$('#st-ans'), e = el.getAttribute('data-e');
     if (!ans) return;
-    pause();
-    T.insertAt(ans, el.getAttribute('data-e'));
+    if (ans.value.trim()) { T.insertAt(ans, e); return; }
+    answer(e).then((ok) => { if (ok) fly(e); });
+  };
+  /** The emoji goes up over the status: it was sent. */
+  const fly = (e) => {
+    const v = T.$('#layer .viewer-st');
+    if (!v) return;
+    v.insertAdjacentHTML('beforeend', '<span class="st-fly" aria-hidden="true">' + e + '</span>');
+    setTimeout(() => { const f = T.$('.st-fly', v); if (f) f.remove(); }, 1200);
   };
   T.A.stSave = () => {
     const a = order[ai], it = itemsOf(a)[ii];
     if (!it) return;
-    panel('<h2>שמירת הסטטוס בגלריה</h2><button class="menu-item" data-act="stSaveAs" data-full="0">' + T.ic('image') + (it.img ? 'רק התמונה' : 'רק הטקסט על הרקע') + '</button>' +
-      '<button class="menu-item" data-act="stSaveAs" data-full="1">' + T.ic('user') + 'עם השם, השעה והכיתוב</button>');
+    if (!it.img) { T.A.stPanelClose(); T.saveShot(it, a, { i: ii, n: itemsOf(a).length }); return; }
+    panel('<h2>שמירה בגלריה</h2><button class="menu-item" data-act="stSaveAs" data-full="1">' + T.ic('user') + 'צילום של כל הסטטוס</button>' +
+      '<button class="menu-item" data-act="stSaveAs" data-full="0">' + T.ic('image') + 'רק התמונה</button>');
   };
   T.A.stSaveAs = (el) => {
     const a = order[ai], it = itemsOf(a)[ii];
     T.A.stPanelClose();
-    if (it) T.statusImage(it, a, el.getAttribute('data-full') === '1').then((b64) => T.saveImage({ b64, name: 'status' }));
+    if (!it) return;
+    if (el.getAttribute('data-full') === '1') T.saveShot(it, a, { i: ii, n: itemsOf(a).length }); else T.savePlain(it);
   };
 
   T.A.stNext = () => { if (!wasHold()) next(); };
@@ -192,16 +231,21 @@
   T.A.stClose = () => T.closeSheet();
   T.A.stPause = () => { if (paused) resume(); else pause(); };
   /** An answer to a status goes to its owner as a private message, with the status shown above it (like WhatsApp). */
-  T.A.stSend = () => {
+  const answer = (x) => {
     const ans = T.$('#st-ans'), a = order[ai], it = itemsOf(a)[ii];
-    const x = ans ? ans.value.trim() : '';
-    if (!x || !it) { if (ans) ans.focus(); return; }
-    ans.value = '';
+    if (!it || !T.fits(x)) return Promise.resolve(false);
     const em = T.$('#st-em'); if (em) em.hidden = true;
-    T.N.call('send', { chat: a, x, i: '', q: it.k, mn: [] }).then(() => {
-      T.toast('התשובה נשלחה ל' + T.D.name(a) + ' בפרטי');
-      ans.blur(); resume();
-    }, () => { ans.value = x; T.toast('לא נשלח'); });
+    return T.N.call('send', { chat: a, x, i: '', q: it.k, mn: [] }).then(() => {
+      T.toast('נשלח ל' + T.D.name(a) + ' בפרטי');
+      if (ans) { ans.value = ''; ans.blur(); }
+      resume();
+      return true;
+    }, (e) => { T.toast('לא נשלח: ' + T.why(e)); return false; });
+  };
+  T.A.stSend = () => {
+    const ans = T.$('#st-ans'), x = ans ? ans.value.trim() : '';
+    if (!x) { if (ans) ans.focus(); return; }
+    answer(x);
   };
   T.A.stDel = () => {
     clearTimeout(timer);

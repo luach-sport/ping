@@ -5,12 +5,13 @@
   const MAX_B64 = 60000; // ~45KB picture: Bluetooth is slow, smaller = arrives sooner
 
   const shrink = (img) => {
+    const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height; // a picture, or a canvas
     let side = 640, q = 0.55, out = '';
     for (let tries = 0; tries < 8; tries++) {
-      const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
+      const k = Math.min(1, side / Math.max(W, H));
       const c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(img.naturalWidth * k));
-      c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      c.width = Math.max(1, Math.round(W * k));
+      c.height = Math.max(1, Math.round(H * k));
       const g = c.getContext('2d');
       g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
       g.drawImage(img, 0, 0, c.width, c.height);
@@ -20,6 +21,9 @@
     }
     return out.length <= MAX_B64 ? out : '';
   };
+
+  /** The canvas of the picture editor, made small: Base64, or ''. */
+  T.shrinkCanvas = shrink;
 
   /** A profile or group photo: the middle square, 320px, under ~22KB (it goes to everyone, and is shown big). */
   const square = (img) => {
@@ -49,7 +53,7 @@
   T.GIF_MAX = 80 * 1024;
 
   /** Opens the phone's picture chooser (camera = take a picture now). Resolves {b64, url} or null. */
-  T.pickImage = (asPhoto, camera) => new Promise((resolve) => {
+  T.pickImage = (asPhoto, camera, raw) => new Promise((resolve) => {
     const inp = document.createElement('input');
     inp.type = 'file';
     inp.accept = 'image/*';
@@ -70,6 +74,7 @@
         }
         T.toast('ה-GIF גדול מדי לבלוטות\' (עד 80KB), הוא יישלח כתמונה רגילה');
       }
+      if (raw) { r.onload = () => resolve({ url: r.result }); r.readAsDataURL(f); return; }
       r.onload = () => {
         const img = new Image();
         img.onload = () => {
@@ -84,4 +89,7 @@
     };
     inp.click();
   });
+
+  /** For the picture editor: {url} as it is, or a small GIF {b64, url, gif}. */
+  T.pickRaw = (camera) => T.pickImage(false, camera, true);
 })();
