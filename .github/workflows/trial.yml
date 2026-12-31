@@ -1,0 +1,70 @@
+name: Trial APK (signed, nothing is published)
+
+# A signed APK of a branch that installs over the published version, to try before it goes out.
+# No release and no website. Its versionCode equals the published one, and phones never pass it on (Trial.java).
+on:
+  push:
+    branches: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      APP_VERSION: '1.9 ניסיון'
+      PING_TRIAL: '1'
+      PING_TRIAL_CODE: '11'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm install --no-audit --no-fund
+      - name: Mesh tests
+        run: bash tests/java/run.sh
+      - run: node scripts/prepare-web.mjs
+      - run: npx cap add android
+      - run: bash scripts/patch-android.sh
+      - run: npx cap sync android
+      - name: Build
+        working-directory: android
+        env:
+          PING_KEY: ${{ secrets.PING_KEY }}
+        run: |
+          [ -n "$PING_KEY" ] || { echo "::error::PING_KEY is missing"; exit 1; }
+          cp ../signing/ping.jks app/release.jks
+          chmod +x gradlew
+          set -o pipefail
+          OK=false
+          for i in 1 2 3; do
+            if ./gradlew assembleRelease --no-daemon 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then OK=true; break; fi
+            grep -qE "status code (429|5[0-9][0-9])|timed out|Connection reset" "$RUNNER_TEMP/gradle.log" || break
+            sleep $((i * 60))
+          done
+          if [ "$OK" != "true" ]; then
+            grep -E "\.java:[0-9]+: error|error:|What went wrong" -A2 "$RUNNER_TEMP/gradle.log" | head -40 | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          fi
+          cp app/build/outputs/apk/release/app-release.apk ../ping-trial.apk
+      - name: What is inside
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs ping-trial.apk | head -5
+          "$BT/aapt" dump badging ping-trial.apk | grep -E "package|sdkVersion|uses-permission" | head -30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ping-trial-apk
+          path: ping-trial.apk
+          retention-days: 14
