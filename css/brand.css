@@ -1,0 +1,33 @@
+/* פינג's colours and font on top of the shared Itzko kit (the same as the app, www/css/base.css): navy and gold. */
+@font-face {
+  font-family: 'Rubik';
+  src: url('../fonts/Rubik-var.ttf') format('truetype');
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+:root {
+  --primary: #1F4E8C;
+  --primary-text: #1F4E8C;
+  --primary-soft: #DCE6F4;
+  --on-primary: #FFFFFF;
+  --hero: #18406F;
+  --hero-ink: #FFFFFF;
+  --hero-muted: #D3DFEF;
+  --hero-btn-ink: #18406F;
+  --maker-accent: #163A6B;
+  --credit-accent: #E8B94A;
+  --credit-mono: #1F4E8C;
+  --credit-mono-ink: #FFFFFF;
+  --credit-glow: rgba(31, 78, 140, 0.22);
+  --shadow: 0 18px 40px -18px rgba(31, 78, 140, 0.4);
+  --font: 'Rubik', 'Segoe UI', 'Arial Hebrew', Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --primary: #7FA8E0; --primary-text: #A9C4EC; --primary-soft: #172840; --on-primary: #0B1424; --hero: #13325A; --hero-muted: #C4D4EA; --shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.7); }
+}
+:root[data-theme="dark"] { --primary: #7FA8E0; --primary-text: #A9C4EC; --primary-soft: #172840; --on-primary: #0B1424; --hero: #13325A; --hero-muted: #C4D4EA; --shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.7); }
+
+/* Links on the dark top part: light, so they show on the navy (the kit colours links in --primary, which is the navy here) */
+.hero-copy a:not(.btn):not(.maker):not(.offline) { color: #FFFFFF; }
+.hero-copy .lead a { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255, 255, 255, 0.55); }

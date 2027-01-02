@@ -1,0 +1,4 @@
+/* Ping's sticker pack (made by scripts/make-stickers.py): only the name goes over Bluetooth. */
+window.T.STICKERS = [["penguin-wave", "שלום"], ["penguin-heart", "לב"], ["penguin-laugh", "חחח"], ["penguin-sleep", "לילה טוב"], ["penguin-party", "מזל טוב"], ["penguin-yes", "יישר כח"], ["penguin-book", "לומד"], ["penguin-wow", "וואו"], ["penguin-sad", "עצוב"], ["penguin-think", "חושב"], ["penguin-love", "אוהב"], ["penguin-ok", "בסדר"], ["word-amen", "אמן"], ["word-thanks", "תודה"], ["word-luck", "בהצלחה"], ["word-shavua", "שבוע טוב"], ["word-lechaim", "לחיים"], ["word-bseder", "סגרנו"]];
+/* Only for whoever has the blue check. */
+window.T.VIP_STICKERS = [["vip-king", "מלך"], ["vip-cool", "תותח"], ["vip-check", "אושיית רשת"], ["vip-star", "כוכב"], ["vip-fire", "אש"], ["vip-mazal", "מזל טוב"], ["vip-talmid", "תלמיד חכם"], ["vip-thanks", "תודה על הלייקים"]];
